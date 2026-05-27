@@ -1,0 +1,25 @@
+# Claude Code — config local
+.claude/settings.local.json
+
+# Scripts de exploración SMN — referencia local, contienen tokens; fuera del repo
+scripts/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.idea/
+.vscode/
+*.iml
+
+# Nota: app/ trae su propio .gitignore de Flutter (build/, .dart_tool/, etc.)

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 110" width="310" height="110">
+  <defs>
+    
+  </defs>
+
+  <path class="mango-stem-l" d="M44,17 C44,12 46,7 50,5"></path>
+  <path class="mango-leaf-l" d="M44,16 C48,8 62,6 64,12 C57,15 49,16 44,16 Z"></path>
+  <path class="mango-fruit-l" d="M44,22 C56,17 69,22 72,35 C76,48 71,67 62,77 C53,87 38,90 27,83 C16,76 13,61 16,47 C19,33 30,27 44,22 Z"></path>
+
+  <text class="wordmark-l wl-m" x="90" y="72">M</text>
+  <text class="wordmark-l wl-a" x="126" y="72">A</text>
+  <text class="wordmark-l wl-n" x="160" y="72">N</text>
+  <text class="wordmark-l wl-g" x="194" y="72">G</text>
+  <text class="wordmark-l wl-o" x="228" y="72">O</text>
+  <text class="period-l" x="272" y="72">.</text>
+
+  <text class="tagline-l" x="91" y="98">Insurance Broker</text>
+</svg>

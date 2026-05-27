@@ -1,0 +1,11 @@
+/// Barrel de los widgets base NOIR (`shared/widgets`).
+library;
+
+export 'big_number.dart';
+export 'circle_icon.dart';
+export 'field_row.dart';
+export 'hairline_header.dart';
+export 'mango_button.dart';
+export 'mango_scaffold.dart';
+export 'outline_pill.dart';
+export 'text_atoms.dart';
