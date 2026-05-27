@@ -9,19 +9,21 @@
 
 ---
 
-## Fase 0 — Scaffolding Flutter + Design System  ⬜
+## Fase 0 — Scaffolding Flutter + Design System  ✅
 
 Proyecto corriendo con tema visual, router y Riverpod. Sin pantallas reales.
 
-- [ ] `flutter create` con estructura feature-first (ver CLAUDE.md)
-- [ ] Dependencias con versiones (riverpod, go_router, drift, firebase_core/auth/messaging, dio, geolocator, flutter_local_notifications, permission_handler, url_launcher, flutter_secure_storage, flutter_svg)
-- [ ] `MangoTheme` NOIR dark-first desde `mango-tokens.jsx`
-- [ ] Widgets base: `MangoButton`, `HairlineHeader`, `OutlinePill`, `MangoCard`
-- [ ] Router go_router + guards de auth
-- [ ] Firebase project configurado (google-services.json / GoogleService-Info.plist)
-- [ ] Logos SVG copiados a `assets/`
+- [x] `flutter create` con estructura feature-first (en `app/`, org `ar.com.mangobroker`)
+- [x] Dependencias con versiones — **acotadas a lo que Fase 0 usa** (riverpod, go_router, flutter_svg + dev: build_runner, riverpod_generator/lint, custom_lint). El resto (drift, firebase_*, dio, geolocator, flutter_local_notifications, permission_handler, url_launcher, flutter_secure_storage) se suma en su fase.
+- [x] `MangoTheme` NOIR dark-first desde `mango-tokens.jsx` (tokens, paleta como `ThemeExtension`, tipografía con fuentes bundled, dark + light)
+- [x] Widgets base: `MangoButton`/`EmergencyBar`, `HairlineHeader`, `OutlinePill`, `BigNumber`, `FieldRow`, `CircleIcon`, `MonoLine`, `Overline`, `MangoBottomNav`, `MangoScaffold` — `MangoCard` se difiere a Fase 3 (Home)
+- [x] Router go_router + shell de 5 tabs — **guards de auth diferidos a Fase 1**
+- [ ] Firebase project configurado (google-services.json / GoogleService-Info.plist) — **movido a Fase 1 (Auth)**
+- [x] Logos SVG copiados a `assets/` + `MangoLogo`/`MangoMark` con `flutter_svg` (theme-aware)
 
-**Fecha:** — · **Commits:** — · **Desvíos:** —
+Extra no listado: Style Gallery (`features/dev`) para ver el design system, helpers de fecha portados + tests, smoke test.
+
+**Fecha:** 2026-05-27 · **Commits:** `d89916c` (scaffolding + design system) + commit de brand assets/flutter_svg · **Desvíos:** dependencias acotadas a Fase 0 (no se cargó el stack completo por adelantado); guards de auth y config de Firebase movidos a Fase 1; `MangoCard` a Fase 3.
 
 ---
 

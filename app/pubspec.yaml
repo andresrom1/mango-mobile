@@ -40,6 +40,9 @@ dependencies:
   # Navegación
   go_router: ^14.6.2
 
+  # Logos SVG de marca
+  flutter_svg: ^2.0.10
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -62,6 +65,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/brand/
 
   # Fuentes NOIR (variable fonts, OFL). El eje wght se mapea desde fontWeight.
   fonts:

@@ -1,35 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/mango_colors.dart';
-import '../../core/theme/mango_tokens.dart';
 import '../../core/theme/mango_typography.dart';
-
-/// Lockup de marca: `MANGO.` con el punto en color mango.
-class BrandMark extends StatelessWidget {
-  const BrandMark({super.key, this.size = 22, this.color});
-
-  final double size;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final base = TextStyle(
-      fontFamily: MangoFonts.display,
-      fontSize: size,
-      fontWeight: FontWeight.w700,
-      letterSpacing: -0.5,
-    );
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: 'MANGO', style: base.copyWith(color: color ?? c.paper)),
-          TextSpan(text: '.', style: base.copyWith(color: c.mango)),
-        ],
-      ),
-    );
-  }
-}
 
 /// Overline / micro-label uppercase con tracking.
 class Overline extends StatelessWidget {

@@ -22,7 +22,7 @@ class HomeScreen extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const BrandMark(size: 20),
+                const MangoLogo(height: 22),
                 CircleIcon(icon: Icons.notifications_none_rounded, badge: true, onTap: () {}),
               ],
             ),

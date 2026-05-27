@@ -32,7 +32,13 @@ class StyleGalleryScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(22, 8, 22, 40),
               children: [
                 const _Section('Marca'),
-                const BrandMark(size: 40),
+                const Row(
+                  children: [
+                    MangoLogo(height: 44),
+                    SizedBox(width: 20),
+                    MangoMark(size: 44),
+                  ],
+                ),
                 const SizedBox(height: 24),
 
                 _Section('Paleta'),
