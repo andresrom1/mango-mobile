@@ -27,44 +27,54 @@ Extra no listado: Style Gallery (`features/dev`) para ver el design system, help
 
 ---
 
-## Fase 1 — Auth (OAuth real)  🚧
+## Fase 1 — Auth (OAuth real)  ✅
 
-Login Google/Apple, sesión persistida, token llegando al backend. **Alcance ampliado:** se adelanta la **vinculación de identidad** (claim DNI + email), que el spec ubicaba en la fase de backend real.
+Login Google/Apple, sesión persistida, token llegando al backend. **Alcance ampliado:** se adelantó la **vinculación de identidad** (claim DNI + email), que el spec ubicaba en la fase de backend real.
 
-### Backend (workflow-assistant) — ✅ hecho
+### Backend (workflow-assistant) — ✅
 
 - [x] Verificación de Firebase ID Token con **`kreait/firebase-php` (SDK core)** — ver desvío
-- [x] Migración: `users.firebase_uid` (unique, nullable), `avatar_url`, `customer_id` (FK→customers), `password` nullable
-- [x] `User`: trait `HasApiTokens`, relación `customer()`, helper `isLinked()`
-- [x] `POST /api/mobile/v1/auth/session` — verifica token, rechaza Apple-relay, `firstOrNew` por `firebase_uid` (sin pisar con null), Sanctum token TTL 60 días
-- [x] `POST /api/mobile/v1/auth/link` — claim: matchea `email` (OAuth) + `dni` contra `Customer`, setea `customer_id`
+- [x] Modelo `MobileAccount` desacoplado de `User` (admin Breeze) y de `Customer` (chat). Tabla `mobile_accounts` con FK 1:1 nullable a `customers`.
+- [x] Guard Sanctum `mobile` sobre `MobileAccount`.
+- [x] `POST /api/mobile/v1/auth/session` — verifica token, rechaza Apple-relay, upsert por `firebase_uid` con fallback por `email` (OAuth-verified), Sanctum token TTL 60 días
+- [x] `POST /api/mobile/v1/auth/link` — claim: matchea `email` + `dni` contra `Customer`, setea `customer_id`. Rate-limit 5/15min para frenar brute-force de DNI. Copy de error neutral.
 - [x] `POST /api/mobile/v1/auth/logout` — borra el token del dispositivo
-- [x] `routes/mobile.php` registrado en `bootstrap/app.php` (prefijo `api/mobile/v1`)
-- [x] `CustomerSeeder` mínimo + 11 tests Pest (verde) + PHPStan 0 errores
+- [x] `routes/mobile.php` con middleware `auth:mobile`, registrado en `bootstrap/app.php` (prefijo `api/mobile/v1`)
+- [x] `CustomerSeeder` mínimo + 12 tests Pest (verde) + PHPStan 0 errores
 
-### Flutter (app/) — ✅ código listo (queda solo `flutterfire configure`)
+### Flutter (app/) — ✅
 
-- [x] Deps: firebase_core ^3.8, firebase_auth ^5.3, google_sign_in ^6.2, sign_in_with_apple ^6.1, flutter_secure_storage ^9.2, dio ^5.7, crypto ^3.0
+- [x] Deps: firebase_core ^3.8, firebase_auth ^5.3, google_sign_in ^6.2 (`serverClientId` apuntando al Web OAuth client), sign_in_with_apple ^6.1, flutter_secure_storage ^9.2, dio ^5.7, crypto ^3.0
 - [x] `AuthService` (Google + Apple, nonce SHA-256, captura nombre Apple en 1er login, rechazo local de email relay)
 - [x] `AuthNotifier` Riverpod con estado sellado (`AuthUnknown`/`Unauthenticated`/`Authenticated{linked}`), bootstrap con snapshot offline + refresh best-effort
 - [x] Pantallas: `SplashScreen`, `LoginScreen` (Google + Apple condicional iOS), `LinkDniScreen` (claim DNI sin input de email), `ProfileScreen` (reemplaza el placeholder de Fase 0)
 - [x] `SecureTokenStore` (Sanctum token + snapshot de sesión) en Keychain/Keystore
 - [x] `AuthApi` + Dio client con `AuthInterceptor`: Bearer en cada request + refresh-on-401 (fresh ID Token → re-`/auth/session` → retry 1 vez → si falla, logout)
 - [x] Router go_router refactorizado a provider Riverpod con guards y `refreshListenable` por estado de auth
-- [x] `firebase_options.dart` placeholder (que reemplaza `flutterfire configure`); `Firebase.initializeApp` con catch para que la app igual arranque en dev
-- [x] `flutter analyze` limpio + 8 tests verde (incluido smoke de bootstrap → login)
-- [ ] **Pendiente — acción del usuario:** crear proyecto en Firebase console, habilitar Google + Apple, registrar app Android (applicationId `ar.com.mangobroker.mango_mobile`), correr `flutterfire configure` desde `app/` (regenera `firebase_options.dart`) y poner el JSON del service account en el backend apuntando con `FIREBASE_CREDENTIALS`.
+- [x] Firebase project `mango-broker` configurado vía `flutterfire configure` (SHA-1 debug registrado, OAuth Android client_type=1 + Web client_type=3 en `google-services.json`)
+- [x] Flujo end-to-end verificado en device físico (Motorola Edge 50, Android 16): login Google → LinkDniScreen → DNI → ProfileScreen → restore sesión → logout.
 
 ### Decisiones / desvíos clave
 
 - **Lib Firebase backend:** el wrapper `kreait/laravel-firebase` **no soporta Laravel 13** (capa en `illuminate ^11||^12`). Se usa el **SDK core `kreait/firebase-php`** cableado a mano en `AppServiceProvider` (binding `FirebaseTokenVerifier` → `KreaitTokenVerifier`). Bonus: trae FCM Messaging para Fase 4.
 - **ext-sodium:** se habilitó (`extension=sodium`) en `C:\php-8.4.10\php.ini` — lo requiere `lcobucci/jwt`.
 - **Vinculación de identidad (adelantada):** claim con **DNI + email verificado por OAuth**. Sin OTP WhatsApp y **sin input manual de email**. Apple con "Ocultar mi correo" se **rechaza** (necesita email real). Deuda: confirmación por mail a futuro (ver memoria del proyecto).
+- **Refactor MobileAccount (durante Fase 1):** el plan original ponía Firebase fields directamente en `users`. Mid-fase se detectó que `User` ya servía al admin panel (Breeze) y al chat ops, y la conflación rompió con `unique email` constraint al loguear. Se rediseñó:
+  - `users` — admin panel, Breeze pristine (revertido a estado pre-Fase-1)
+  - `customers` — tomador real, chat workflow, sin auth
+  - `mobile_accounts` (NUEVO) — identidad Firebase, FK 1:1 nullable a Customer, soporta el Pattern C (tercero compartido por email sin Customer propio)
+- **Pattern B simplificado:** si email+DNI no matchean un Customer, la app dice "No tenés pólizas asociadas a tus datos." Sin "limbo PAS-seedeará". Customer solo nace por chat o checkout, no por mobile.
 - **Naming:** el `Customer` (tabla `customers`, ya existente) cumple el rol de **tomador**. No se renombró a `Taker` para no romper el flujo de cotización existente.
+- **Bug bloqueador AF_UNIX `connect` en Windows 11 (build 26200):** el daemon de Gradle moría al abrir cualquier `Selector` JDK. Diagnóstico mostró que `UnixDomainSockets.connect0` syscall fallaba con `WSAEINVAL` a nivel SO (bind OK, connect roto). **McAfee desinstalado innecesariamente** (no era esa la causa). Fix real: `netsh winsock reset` + reboot. Diagnóstico completo en `docs/fase-1-firebase-continuacion.md`. Lección registrada en memoria global (`diagnostic_principle_debug_flags.md`): correr con `--debug --stacktrace` ANTES de proponer cambios destructivos.
+- **Google Sign-In Android requiere `serverClientId`:** `google_sign_in` v6 sin ese parámetro devuelve null silenciosamente tras elegir cuenta. Se hardcodeó el Web OAuth client ID en `auth_service.dart`.
 - **Config requerida:** `FIREBASE_CREDENTIALS` (ruta al JSON del service account), `FIREBASE_PROJECT_ID` en `.env`.
-- **Seed para probar el claim:** `php artisan db:seed --class=CustomerSeeder`. Tomadores fijos: `tomas.mango@example.com`/DNI `30123456` y `lucia.mango@example.com`/DNI `27987654`. Para test con login real, setear `MANGO_DEV_CUSTOMER_EMAIL`/`MANGO_DEV_CUSTOMER_DNI` en `.env`.
 
-**Fecha:** backend + Flutter 2026-05-27 · **Commits:** — (sin commitear aún) · **Desvíos:** ver arriba.
+### Pendientes diferidos a Fase 2 (no bloqueantes)
+
+- **Snackbar de errores invisible en `LoginScreen`** (cosmético): el flujo feliz cierra OK; solo los errores de auth no se muestran bien por contraste con NOIR. Revisar background/foreground del SnackBar en Fase 2.
+- **UX checkout en workflow-assistant:** comunicar al cliente que el email recolectado es la llave de acceso a la app y el canal de notificaciones. Va en docs de `workflow-assistant/`, no de la app.
+
+**Fecha:** 2026-05-28 · **Commits:** mango-mobile `9dea5e7` (Fase 1 inicial) + `e63590b` (Firebase + Google Sign-In fix) · workflow-assistant `969e38e` (Fase 1 inicial) + `bbfea2b` (refactor MobileAccount). **Desvíos:** ver arriba.
 
 ---
 
