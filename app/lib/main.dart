@@ -1,8 +1,21 @@
-import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'firebase_options.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // El init real falla hasta que se corra `flutterfire configure` (firebase_options
+  // todavía es placeholder). Lo atrapamos para que la app igual arranque en dev.
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  } catch (e) {
+    debugPrint('⚠️  Firebase init falló: $e');
+    debugPrint('    Corré `flutterfire configure` desde app/ para generar firebase_options.dart.');
+  }
+
   runApp(const ProviderScope(child: MangoApp()));
 }

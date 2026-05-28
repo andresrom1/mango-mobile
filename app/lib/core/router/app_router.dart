@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../features/auth/application/auth_controller.dart';
+import '../../features/auth/domain/auth_state.dart';
+import '../../features/auth/presentation/link_dni_screen.dart';
+import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/profile_screen.dart';
+import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/dev/phase_placeholder.dart';
 import '../../features/dev/style_gallery.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../shared/widgets/mango_bottom_nav.dart';
 import '../../shared/widgets/mango_scaffold.dart';
+
+part 'app_router.g.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -18,11 +28,41 @@ const List<MangoNavItem> _navItems = [
   (icon: Icons.person_outline_rounded, label: 'Perfil'),
 ];
 
-GoRouter createRouter() {
+/// Rutas que se pueden ver SIN sesión iniciada (o con sesión a medio armar).
+const Set<String> _unauthedPaths = {'/splash', '/login', '/vincular'};
+
+@Riverpod(keepAlive: true)
+GoRouter router(Ref ref) {
+  // Bridge Riverpod → Listenable para que go_router re-evalúe redirect
+  // cuando cambie el AuthState.
+  final notifier = ValueNotifier<int>(0);
+  ref.listen(authControllerProvider, (_, _) => notifier.value++);
+  ref.onDispose(notifier.dispose);
+
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: '/inicio',
+    initialLocation: '/splash',
+    refreshListenable: notifier,
+    redirect: (context, state) {
+      final auth = ref.read(authControllerProvider);
+      final loc = state.matchedLocation;
+
+      switch (auth) {
+        case AuthUnknown():
+          return loc == '/splash' ? null : '/splash';
+        case AuthUnauthenticated():
+          return loc == '/login' ? null : '/login';
+        case AuthAuthenticated(linked: false):
+          return loc == '/vincular' ? null : '/vincular';
+        case AuthAuthenticated(linked: true):
+          if (_unauthedPaths.contains(loc)) return '/inicio';
+          return null;
+      }
+    },
     routes: [
+      GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
+      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/vincular', builder: (_, _) => const LinkDniScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             _MangoShell(navigationShell: navigationShell),
@@ -55,12 +95,7 @@ GoRouter createRouter() {
             ],
           ),
           StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/perfil',
-                builder: (_, _) => const PhasePlaceholder(title: 'Perfil', phase: 'Fase auth'),
-              ),
-            ],
+            routes: [GoRoute(path: '/perfil', builder: (_, _) => const ProfileScreen())],
           ),
         ],
       ),

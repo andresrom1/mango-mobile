@@ -3,11 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mango_mobile/app.dart';
 
 void main() {
-  testWidgets('la app arranca en el Home', (WidgetTester tester) async {
+  testWidgets('arranca y resuelve al login sin sesión', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: MangoApp()));
-    await tester.pumpAndSettle();
 
-    expect(find.text('Inicio'), findsOneWidget);
-    expect(find.text('Tuve un siniestro'.toUpperCase()), findsOneWidget);
+    // Permitimos que el bootstrap async resuelva (secure_storage falla en tests,
+    // el AuthController atrapa el error y cae a Unauthenticated).
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Continuar con Google'.toUpperCase()), findsOneWidget);
   });
 }
