@@ -1,3 +1,6 @@
+# Firebase secrets
+secrets/
+
 # Claude Code — config local
 .claude/settings.local.json
 

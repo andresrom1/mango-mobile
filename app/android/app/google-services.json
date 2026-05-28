@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "760682999407",
+    "project_id": "mango-broker",
+    "storage_bucket": "mango-broker.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:760682999407:android:a1da0b0cc95fd4b60c679a",
+        "android_client_info": {
+          "package_name": "ar.com.mangobroker.mango_mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "760682999407-llq00kft2rhq87vpcd4id46ic5mhmsv8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ar.com.mangobroker.mango_mobile",
+            "certificate_hash": "3b77991285937041d6529c4a4bcaaf769dfc92bd"
+          }
+        },
+        {
+          "client_id": "760682999407-39b010i88bih0rog15argrsv3j49nfer.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyChI49wMmys_hhURyH6-iuu4QHJ9eXvbec"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "760682999407-39b010i88bih0rog15argrsv3j49nfer.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -11,6 +12,13 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import '../domain/auth_exception.dart';
 
 part 'auth_service.g.dart';
+
+/// Web OAuth client ID (client_type: 3 en google-services.json).
+/// Necesario en Android para que `googleAuth.idToken` venga firmado y Firebase
+/// lo acepte. Sin esto, `GoogleSignIn().signIn()` puede devolver null tras
+/// elegir cuenta, sin lanzar excepción.
+const String _googleServerClientId =
+    '760682999407-39b010i88bih0rog15argrsv3j49nfer.apps.googleusercontent.com';
 
 /// Capa de identidad: maneja el login OAuth con Firebase (Google + Apple) y
 /// expone el Firebase ID Token que el backend intercambia por un Sanctum token.
@@ -29,18 +37,32 @@ class AuthService {
 
   /// Login con Google. Devuelve un Firebase ID Token fresco.
   Future<String> signInWithGoogle() async {
-    final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
+    debugPrint('[AuthService] signInWithGoogle: start');
+    final googleSignIn = GoogleSignIn(serverClientId: _googleServerClientId);
+    final GoogleSignInAccount? googleUser;
+    try {
+      googleUser = await googleSignIn.signIn();
+    } catch (e, st) {
+      debugPrint('[AuthService] signInWithGoogle: signIn() THREW: $e');
+      debugPrint('$st');
+      rethrow;
+    }
+    debugPrint(
+        '[AuthService] signInWithGoogle: signIn() returned ${googleUser == null ? "null" : googleUser.email}');
     if (googleUser == null) {
       throw const AuthException(AuthErrorKind.cancelled);
     }
 
     final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+    debugPrint(
+        '[AuthService] signInWithGoogle: idToken=${googleAuth.idToken == null ? "NULL" : "len=${googleAuth.idToken!.length}"} accessToken=${googleAuth.accessToken == null ? "NULL" : "present"}');
     final OAuthCredential credential = GoogleAuthProvider.credential(
       accessToken: googleAuth.accessToken,
       idToken: googleAuth.idToken,
     );
 
     await _signIn(credential);
+    debugPrint('[AuthService] signInWithGoogle: Firebase signIn OK, requesting fresh idToken');
     return _freshIdToken();
   }
 
@@ -106,7 +128,9 @@ class AuthService {
   Future<UserCredential> _signIn(OAuthCredential credential) async {
     try {
       return await _auth.signInWithCredential(credential);
-    } on FirebaseAuthException {
+    } on FirebaseAuthException catch (e, st) {
+      debugPrint('[AuthService] _signIn: FirebaseAuthException code=${e.code} message=${e.message}');
+      debugPrint('$st');
       throw const AuthException(AuthErrorKind.unknown);
     }
   }
