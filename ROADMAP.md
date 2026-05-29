@@ -9,6 +9,84 @@
 
 ---
 
+## Estado actual (snapshot)
+
+| Fase | Tema | Estado |
+|------|------|--------|
+| 0 | Scaffolding Flutter + Design System | ✅ |
+| 1 | Auth (OAuth real + claim DNI) | ✅ |
+| 2 | Mock endpoints workflow-assistant | ✅ |
+| 3 | Home (stack de pólizas) | ⬜ — backend listo |
+| 4 | Alertas Meteorológicas ⭐ | ⬜ — feature 100% real |
+| 5 | Documentación Digital | ⬜ — local-only |
+| 6 | Tuve un Siniestro | ⬜ — backend listo |
+| 7 | Necesito Ayuda | ⬜ — backend listo |
+| 8 | Recordatorios | ⬜ — local-only |
+| 9 | Cuenta Compartida | ⬜ — backend listo |
+
+### Backend mock disponible para consumo (al cierre de Fase 2)
+
+Todos los endpoints viven en `workflow-assistant`, bajo `auth:mobile` (Sanctum sobre `MobileAccount`) salvo donde se indica. Formato de error estándar `{message, code, errors?}` aplicado por renderer global a `/api/mobile/v1/*`.
+
+**Auth (Fase 1):**
+- `POST /api/mobile/v1/auth/session` — intercambia Firebase ID Token por Sanctum token.
+- `POST /api/mobile/v1/auth/link` — claim DNI → matchea Customer (rate-limit 5/15min).
+- `POST /api/mobile/v1/auth/logout`.
+
+**Pólizas (Fase 2):**
+- `GET /api/mobile/v1/polizas` — bloque PAS único + `polizas_propias` (orden `sum_asegurada` desc) + `riesgos_compartidos`.
+- `GET /api/mobile/v1/polizas/{id}` — detalle, con 403 si no es propia/compartida.
+
+**Siniestro (Fase 2):**
+- `POST /api/mobile/v1/siniestro` — resuelve PAS + responde con sus datos. Rate-limit `5,1`.
+
+**Necesito Ayuda (Fase 2):**
+- `GET/POST/PUT/DELETE /api/mobile/v1/contactos-emergencia[/{id}]` — máx 3.
+- `POST /api/mobile/v1/emergencia/notificar { estado:1|2, lat, lon }` — Estado 2 crea tracking. Rate-limit `3,1`.
+- `DELETE /api/mobile/v1/emergencia/tracking/{token}` — revoca (Estado 4).
+- `GET /track/{token}` — **público** (no `mobile/v1`), JSON con last_lat/lon o `active:false`.
+
+**Cuenta Compartida (Fase 2):**
+- `GET /api/mobile/v1/shared-risks/{polizaId}` — solo titular.
+- `POST /api/mobile/v1/shared-risks/invitar { poliza_id, shared_with_email }` — idempotente, máx 2 activos por risk.
+- `DELETE /api/mobile/v1/shared-risks/{polizaId}/{conductorId}` — revoca.
+
+**Referidos (Fase 2 — stub):**
+- `GET /api/mobile/v1/referidos/link` — devuelve `{code, url, stub:true}` para que el perfil renderice sin 404.
+
+### Modelos disponibles
+
+| Modelo | Tabla | Notas |
+|--------|-------|-------|
+| `User` | `users` | Admin Breeze. Si `role=pas` → perfil en `metadata` JSONB (matricula/phone/avatar_url). |
+| `Customer` | `customers` | Tomador / Lead. `pas_id` FK suave a `users`. |
+| `MobileAccount` | `mobile_accounts` | Identidad Firebase + Sanctum guard `mobile`. `customer_id` 1:1 nullable. |
+| `Risk` | `risks` | Bien asegurado, STI (`type` enum) + `metadata` JSONB. Hoy solo `vehicle`. |
+| `Poliza` | `polizas` | `belongsTo` Risk con `estado` enum (vigente/emitida/vencida). |
+| `SharedRisk` | `shared_risks` | Invitación por email. Estados derivados de timestamps. |
+| `EmergencyContact` | `emergency_contacts` | Máx 3 por MobileAccount (constante en código). |
+| `EmergencyTrackingToken` | `emergency_tracking_tokens` | TTL 4hs default. |
+
+### Configuración local mínima
+
+Para activar tu identidad real como PAS + cliente en seed:
+
+```env
+MANGO_DEV_PAS_EMAIL=andresrom@gmail.com
+MANGO_DEV_PAS_NAME=Andrés Romero
+MANGO_DEV_PAS_MATRICULA=88.241
+MANGO_DEV_PAS_PHONE=+5491100000000
+
+MANGO_DEV_CUSTOMER_EMAIL=andresrom@gmail.com
+MANGO_DEV_CUSTOMER_NAME=Andrés Romero
+MANGO_DEV_CUSTOMER_DNI=30123727
+MANGO_DEV_CUSTOMER_PHONE=+5491100000000
+```
+
+> ⚠️ `MobilePasSeeder` usa `firstOrCreate` por email. Si ya corriste seeder sin env, el PAS placeholder `pas@pasmobile.com` ya existe. Para reemplazarlo: `DELETE FROM users WHERE email='pas@pasmobile.com'` y re-seedear.
+
+---
+
 ## Fase 0 — Scaffolding Flutter + Design System  ✅
 
 Proyecto corriendo con tema visual, router y Riverpod. Sin pantallas reales.
@@ -145,11 +223,23 @@ Endpoints `/api/mobile/v1/` devolviendo data seed. **Alcance extendido:** ademá
 
 ## Fase 3 — Home (stack de pólizas)  ⬜
 
-- [ ] `GET /polizas` → bloque PAS + `polizas_propias` + `riesgos_compartidos`
-- [ ] `PolicyCard` colapsable, primera expandida, orden por `sum_asegurada` desc
-- [ ] Bloque PAS único + botones `tel:` / `wa.me/`
-- [ ] Bottom nav 5 tabs: Inicio · Documentos · Siniestro · Alertas · Perfil
-- [ ] Cache offline en drift + refresh pull-on-foreground
+Solo Flutter — backend completo desde Fase 2.
+
+### Backend — ✅ (Fase 2)
+
+- [x] `GET /polizas` y `GET /polizas/{id}` con seed listo. Ver inventario arriba.
+
+### Flutter — ⬜
+
+- [ ] Cliente Dio para `/polizas` (con interceptor Sanctum ya existente).
+- [ ] Modelos: `PolizaDto`, `RiesgoCompartidoDto`, `PasDto`.
+- [ ] `HomeScreen` con stack de cards colapsables, primera expandida.
+- [ ] `PolicyCard` (atom de design): orden por `sum_asegurada` desc, badge de recordatorios.
+- [ ] Sección "Cuenta Compartida" separada con `PasDto` del titular.
+- [ ] Bloque PAS único en la pantalla + botones `tel:` / `wa.me/` con `url_launcher`.
+- [ ] Bottom nav 5 tabs: Inicio · Documentos · Siniestro · Alertas · Perfil.
+- [ ] Cache offline en drift + refresh pull-to-foreground + pull-to-refresh.
+- [ ] Smoke test que renderice el JSON del seed sin crashear.
 
 **Fecha:** — · **Commits:** — · **Desvíos:** —
 
@@ -157,15 +247,25 @@ Endpoints `/api/mobile/v1/` devolviendo data seed. **Alcance extendido:** ademá
 
 ## Fase 4 — Alertas Meteorológicas ⭐  ⬜
 
-Único feature 100% real desde el día 1. Diseño visual: ver Claude Design.
+Único feature 100% real desde el día 1. Diseño visual: ver Claude Design. **El GPS no sale del dispositivo** (constraint no-negociable).
 
-- [ ] Flutter: suscripción topic FCM `acp-ar`, handler push silencioso
-- [ ] `pointInPolygon()` ray casting + **tests**
-- [ ] Parser del payload CAP + **tests**
-- [ ] Cache de IDs procesados (TTL = `expires_at`) + **tests dedupe**
-- [ ] Lectura GPS + decisión de notificación local
-- [ ] Pantalla de config (severidades) + footer CC BY 4.0
-- [ ] Backend: scheduler 5min, poll feed CAP SMN, fan-out FCM, tabla `acp_procesados`
+### Backend — ⬜
+
+- [ ] Migración `acp_procesados` (id, expires_at, processed_at) para dedup server-side.
+- [ ] Scheduler cada 5 min (`Schedule::command(...)`) que poll `https://ssl.smn.gob.ar/feeds/avisocorto_GeoRSS.xml`.
+- [ ] Parser CAP XML → payload normalizado (id, msg_type, event, severity, expires_at, polygon, instruction).
+- [ ] Fan-out al topic FCM `acp-ar` usando `kreait/firebase-php` (ya instalado en Fase 1, trae Messaging).
+- [ ] Tests del parser CAP (XML fixtures del SMN reales).
+
+### Flutter — ⬜
+
+- [ ] `firebase_messaging` ^15.x + suscripción al topic `acp-ar` en cold start.
+- [ ] Handler de push silencioso (`data-only`) que despierta el código aún con app cerrada.
+- [ ] `pointInPolygon()` ray casting + **tests con polígonos reales del SMN**.
+- [ ] Parser CAP cliente + dedup en `shared_preferences` (TTL = `expires_at`) + **tests dedup**.
+- [ ] Lectura GPS one-shot con `geolocator` (permiso "while in use") + decisión de notificación local.
+- [ ] Pantalla de config (toggle por severidad: Minor / Moderate / Severe / Extreme) + footer CC BY 4.0.
+- [ ] Manejo de iOS push silencioso impredecible (ver spec v2 §4.4 "Limitación conocida").
 
 **Fecha:** — · **Commits:** — · **Desvíos:** —
 
@@ -173,11 +273,16 @@ Endpoints `/api/mobile/v1/` devolviendo data seed. **Alcance extendido:** ademá
 
 ## Fase 5 — Documentación Digital  ⬜
 
-Storage 100% local, sin backend.
+Storage 100% local, sin backend. No requiere endpoint nuevo.
 
-- [ ] 4 slots: Póliza · Tarjeta circulación · Autorización · Licencia
-- [ ] Cámara + file picker (PDF/imagen)
-- [ ] Almacenamiento en filesystem + visor pantalla completa
+### Flutter — ⬜
+
+- [ ] 4 slots fijos: Póliza · Tarjeta circulación · Autorización · Licencia.
+- [ ] Cámara (`camera` o `image_picker`) + file picker (`file_picker`) para PDF/imagen.
+- [ ] Almacenamiento en filesystem (`path_provider` + directorio app-specific) — no aparece en galería.
+- [ ] Tabla drift `document_slots` (slot_id, filename, mime_type, captured_at) para metadata.
+- [ ] Visor pantalla completa con `photo_view` (imagen) y `pdfx` o `syncfusion_flutter_pdfviewer` (PDF).
+- [ ] Sin verificación de versiones, sin auditoría — cliente es único responsable (spec v2 §4.1).
 
 **Fecha:** — · **Commits:** — · **Desvíos:** —
 
@@ -185,11 +290,21 @@ Storage 100% local, sin backend.
 
 ## Fase 6 — Tuve un Siniestro  ⬜
 
-Botón global, no contextual a póliza.
+Botón global, no contextual a póliza. Solo Flutter — backend ya resuelto.
 
-- [ ] Estado A: instrucciones + CTA `tel:` PAS + slider "Deslizá para avisar"
-- [ ] Estado B: header "ya le avisamos" + lock 48hs en `shared_preferences`
-- [ ] `POST /siniestro` (resolución PAS: global + fallback al titular del vehículo de mayor valor)
+### Backend — ✅ (Fase 2)
+
+- [x] `POST /siniestro` con resolución PAS (titular → fallback shared_risk de mayor `sum_asegurada`) + rate-limit `5,1`. Respuesta `{pas: {name, phone}, notified_at}`.
+- [ ] Pendiente: dispatch real de WhatsApp al PAS (hoy es TODO comentado).
+
+### Flutter — ⬜
+
+- [ ] `ClaimScreen` con Estado A: lista numerada de instrucciones + CTA "Llamar al 911" + CTA "Llamar a {nombre PAS}" (`url_launcher` con `tel:`).
+- [ ] Slider de confirmación (`flutter_slidable` o custom): gesto físico intencional, no botón.
+- [ ] Al completar slider: `POST /siniestro` → guardar `siniestro_reported_at` en `shared_preferences`.
+- [ ] Estado B: header "Tranquilo, ya le avisamos a {nombre PAS}", instrucciones siguen visibles, slider desaparece.
+- [ ] Lock 48hs en `shared_preferences`; al expirar vuelve a Estado A automáticamente.
+- [ ] Resolver `nombre PAS` desde el cache de `/polizas` (no llamada extra).
 
 **Fecha:** — · **Commits:** — · **Desvíos:** —
 
@@ -197,11 +312,28 @@ Botón global, no contextual a póliza.
 
 ## Fase 7 — Necesito Ayuda  ⬜
 
-- [ ] Contactos de emergencia CRUD (backend), hasta 3
-- [ ] Estados 1–4 (estoy bien / vengan / 911 / dejar de compartir)
-- [ ] `tracking_url` mostrada para compartir manualmente (Share nativo)
-- [ ] Permiso ubicación: escalado "while in use" → "always" + foreground service Android
-- [ ] Dedup/rate-limit en `/emergencia/notificar`
+### Backend — ✅ (Fase 2)
+
+- [x] CRUD `/contactos-emergencia` con máx 3.
+- [x] `POST /emergencia/notificar` (Estado 1 / 2) con dedup vía rate-limit `3,1`.
+- [x] `DELETE /emergencia/tracking/{token}` (Estado 4).
+- [x] `GET /track/{token}` público (JSON con last_lat/lon).
+- [ ] Pendiente: dispatch real de WhatsApp a los contactos (TODO comentado).
+- [ ] Pendiente: `PATCH /emergencia/tracking/{token}/posicion` para que el dispositivo actualice lat/lon cada 2 min — depende de la lógica del cliente.
+- [ ] Pendiente: HTML con mapa en `/track/{token}` (hoy es JSON crudo).
+
+### Flutter — ⬜
+
+- [ ] CRUD UI de contactos en perfil (máx 3, validación E.164).
+- [ ] Pantalla "Necesito Ayuda" con los 4 estados.
+- [ ] Estado 1 (estoy bien): one-shot GPS + `POST /emergencia/notificar { estado:1 }`.
+- [ ] Estado 2 (necesito que vengas): `POST { estado:2 }` → muestra `tracking_url` + Share nativo (`share_plus`).
+- [ ] Estado 3 (911): `tel:911` con checkbox "no avisar a mis contactos".
+- [ ] Estado 4: `DELETE /emergencia/tracking/{token}` + cierra el foreground service.
+- [ ] Permisos escalados: "while in use" al configurar → "always" al activar Estado 2.
+- [ ] Android: foreground service con notificación persistente ("MANGO está compartiendo tu ubicación").
+- [ ] iOS: `UIBackgroundModes = location` + justificación en ficha App Store.
+- [ ] Tracker que postea posición cada 2 min al endpoint pendiente (ver backend).
 
 **Fecha:** — · **Commits:** — · **Desvíos:** —
 
@@ -209,12 +341,17 @@ Botón global, no contextual a póliza.
 
 ## Fase 8 — Recordatorios  ⬜
 
-Fase 1 configurables, 100% local.
+Fase 1 configurables, 100% local. Sin backend.
 
-- [ ] Licencia (cliente) + VTV (por vehículo) — fechas cargadas por el cliente
-- [ ] Toggle + date picker + anticipación (30/15/7/el día)
-- [ ] `flutter_local_notifications` alarmas **inexactas**, TZ `America/Argentina/Buenos_Aires` @ 09:00
-- [ ] Badge en cards de Home
+### Flutter — ⬜
+
+- [ ] Tabla drift `reminders` (id, type, target_id, due_date, anticipation_days, enabled).
+- [ ] Tipos: `licencia_conducir` (cliente) + `vtv` (por póliza/risk).
+- [ ] UI: toggle on/off, date picker, anticipación (30 / 15 / 7 / el día).
+- [ ] `flutter_local_notifications` alarmas **inexactas** (evita permiso `SCHEDULE_EXACT_ALARM` Android 13+).
+- [ ] TZ `America/Argentina/Buenos_Aires` @ 09:00 con paquete `timezone` (no depende del TZ del device).
+- [ ] Límite iOS 64 notificaciones: programar las N más próximas, reprogramar al disparar.
+- [ ] Badge en cards de Home calculado contra drift (sin llamada al backend).
 
 **Fecha:** — · **Commits:** — · **Desvíos:** —
 
@@ -222,10 +359,21 @@ Fase 1 configurables, 100% local.
 
 ## Fase 9 — Cuenta Compartida (`shared_risk`)  ⬜
 
-- [ ] Conductores adicionales por vehículo (máx. 2): ver/invitar/revocar
-- [ ] Invitación vía link (token en deep link) + Share nativo
-- [ ] Conductor adicional ve el vehículo compartido en su Home (PAS del titular)
-- [ ] Refresh tras revocación (capa FCM)
+### Backend — ✅ (Fase 2)
+
+- [x] `GET /shared-risks/{polizaId}` + `POST /shared-risks/invitar` (idempotente, máx 2) + `DELETE /shared-risks/{polizaId}/{conductorId}`.
+- [x] Match por email en `/polizas` (Pattern C ya implementado).
+- [ ] Pendiente: endpoint `POST /shared-risks/accept/{token}` para que el invitado confirme desde el deep link — depende del flujo Flutter.
+- [ ] Pendiente: capa FCM "refrescá pólizas" cuando se revoca un shared_risk (spec v2 §"Refresco de datos y revocación") — Fase 9 lo pide implícitamente.
+
+### Flutter — ⬜
+
+- [ ] UI en detalle de póliza: lista conductores activos + CTA "Invitar".
+- [ ] Flow de invitación: input email → `POST /shared-risks/invitar` → Share nativo del `invite_url` devuelto.
+- [ ] Deep link `mango.broker/shared-risk/invite/{token}` con `app_links` o `uni_links`.
+- [ ] Pantalla de aceptación post-login: muestra titular + vehículo, CTA "Aceptar". Requiere endpoint `accept` (ver backend).
+- [ ] Conductor adicional ve `riesgos_compartidos` en Home (cubierto por `GET /polizas`).
+- [ ] Refresh on-foreground tras revocación (capa base ya alcanza para MVP; FCM es aceleración).
 
 **Fecha:** — · **Commits:** — · **Desvíos:** —
 
