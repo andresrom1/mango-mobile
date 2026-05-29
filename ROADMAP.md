@@ -16,7 +16,7 @@
 | 0 | Scaffolding Flutter + Design System | ✅ |
 | 1 | Auth (OAuth real + claim DNI) | ✅ |
 | 2 | Mock endpoints workflow-assistant | ✅ |
-| 3 | Home (stack de pólizas) | ⬜ — backend listo |
+| 3 | Home (stack de pólizas) | ✅ |
 | 4 | Alertas Meteorológicas ⭐ | ⬜ — feature 100% real |
 | 5 | Documentación Digital | ⬜ — local-only |
 | 6 | Tuve un Siniestro | ⬜ — backend listo |
@@ -221,27 +221,38 @@ Endpoints `/api/mobile/v1/` devolviendo data seed. **Alcance extendido:** ademá
 
 ---
 
-## Fase 3 — Home (stack de pólizas)  ⬜
+## Fase 3 — Home (stack de pólizas)  ✅
 
-Solo Flutter — backend completo desde Fase 2.
+Home real consumiendo `/polizas` con cache offline. Solo Flutter — backend cerrado en Fase 2.
 
 ### Backend — ✅ (Fase 2)
 
 - [x] `GET /polizas` y `GET /polizas/{id}` con seed listo. Ver inventario arriba.
 
-### Flutter — ⬜
+### Flutter — ✅
 
-- [ ] Cliente Dio para `/polizas` (con interceptor Sanctum ya existente).
-- [ ] Modelos de dominio únicos: `Poliza`, `RiesgoCompartido`, `Pas` (clase final con `factory fromJson` + `toJson` directos — **prohibido el patrón DTO**, ver `~/.claude/memory/principle_no_dto.md` y CLAUDE.md root).
-- [ ] `HomeScreen` con stack de cards colapsables, primera expandida.
-- [ ] `PolicyCard` (atom de design): orden por `sum_asegurada` desc, badge de recordatorios.
-- [ ] Sección "Cuenta Compartida" separada con el `Pas` del titular.
-- [ ] Bloque PAS único en la pantalla + botones `tel:` / `wa.me/` con `url_launcher`.
-- [ ] Bottom nav 5 tabs: Inicio · Documentos · Siniestro · Alertas · Perfil.
-- [ ] Cache offline en drift + refresh pull-to-foreground + pull-to-refresh.
-- [ ] Smoke test que renderice el JSON del seed sin crashear.
+- [x] `PolizasApi` sobre el `dioProvider` existente (interceptor Sanctum/refresh-on-401 heredado).
+- [x] Modelos únicos en `features/home/domain/`: `Pas`, `Poliza`, `SharedRisk`/`SharedRiskPas`, `VehicleMetadata`, `HomeBundle`. Una clase final por entidad, `factory fromJson`/`toJson` directos — sin `*Dto` (regla global).
+- [x] `HomeScreen` con `PasBlock` único + stack `PolicyCard` (primera expandida, borde mango) + sección separada `SharedRiskCard`.
+- [x] CTAs PAS `tel:` y `wa.me/` con `url_launcher` (`waMePhone` strip de `+` y no-dígitos).
+- [x] Cache offline: drift con `MangoDatabase` + tabla `HomeSnapshots` (un blob JSON por email). `polizasRepository` reconcilia red/cache; `homeController` sirve cache si existe + refresh silencioso.
+- [x] Pull-to-refresh (`RefreshIndicator` themed) + pull on-foreground (`WidgetsBindingObserver` → `AppLifecycleState.resumed`).
+- [x] Bottom nav 5 tabs intacto (Inicio real, resto sigue con `PhasePlaceholder`).
+- [x] `MangoCard` atom genérico (deuda de Fase 0) — header/body slots, expanded controlado, `accentBorder` para la primera card.
+- [x] Tests: `HomeBundleTest` (4 casos, parseo del fixture real, round-trip cache, filtro shared sin póliza, pas null) + smoke test de `HomeScreen` que renderiza el fixture sin crashear.
+- [x] Logout limpia el cache local (`polizasRepository.clearCache()`).
+- [x] `flutter analyze` sin issues, `flutter test` 13/13 verde.
 
-**Fecha:** — · **Commits:** — · **Desvíos:** —
+### Decisiones / desvíos clave
+
+- **`SharedRisk` separado de `Poliza`** — el JSON del controller diverge (sin `numero`/`coverage_detail`/`cuota`/`estado`/`metadata`, con `titular`/`pas` embebido). Son entidades de negocio distintas (cobertura propia vs participación en cobertura ajena), no DTO vs domain.
+- **`sum_asegurada` y `cuota` llegan como string** desde Laravel (Postgres `decimal(15,2)`). Los modelos parsean con `num.parse` al entrar y stringifican al salir; transparente para el resto del código.
+- **`VehicleMetadata` tipado** dentro de `Poliza` en lugar de `Map<String,dynamic>` crudo — prepara terreno para Risk STI con `moto`/`hogar` sin romper el modelo.
+- **Cache drift con blob JSON único por usuario** en lugar de tablas normalizadas — Fase 3 lee y reemplaza, no muta filas; cuando Fase 8 sume estado mutable propio (reminders) ese feature abre su propia tabla.
+- **Compartidos sin póliza vigente (`id == null` en JSON) se filtran** en `HomeBundle.fromJson` — sin póliza no hay cobertura que mostrar y la card sería puro placeholder (cero datos inventados).
+- **Mock laxo del PAS en seed**: el placeholder `pas@pasmobile.com` no se reemplaza por `MANGO_DEV_PAS_EMAIL` (deuda documentada en Fase 2). Workaround para dev: borrar el placeholder + reseed; además el `users.id=1` admin con el mismo email del dev bloquea la creación de un PAS dedicado, hay que promoverlo a `role=pas` a mano. Sumar al ROADMAP de housekeeping.
+
+**Fecha:** 2026-05-29 · **Commits:** `8d574e6` (Fase 3 Flutter completa) · **Desvíos:** ver arriba.
 
 ---
 
