@@ -251,6 +251,7 @@ Home real consumiendo `/polizas` con cache offline. Solo Flutter — backend cer
 - **Cache drift con blob JSON único por usuario** en lugar de tablas normalizadas — Fase 3 lee y reemplaza, no muta filas; cuando Fase 8 sume estado mutable propio (reminders) ese feature abre su propia tabla.
 - **Compartidos sin póliza vigente (`id == null` en JSON) se filtran** en `HomeBundle.fromJson` — sin póliza no hay cobertura que mostrar y la card sería puro placeholder (cero datos inventados).
 - **Mock laxo del PAS en seed**: el placeholder `pas@pasmobile.com` no se reemplaza por `MANGO_DEV_PAS_EMAIL` (deuda documentada en Fase 2). Workaround para dev: borrar el placeholder + reseed; además el `users.id=1` admin con el mismo email del dev bloquea la creación de un PAS dedicado, hay que promoverlo a `role=pas` a mano. Sumar al ROADMAP de housekeeping.
+- **`EnvConfig.apiBaseUrl` default cambió a la IP LAN del dev** (`192.168.0.15:8001`) en lugar de `10.0.2.2:8000` (loopback de emulador Android). El test en device físico falló con `AuthErrorKind.network` en Google login porque `10.0.2.2` no existe en la red del celular. Para emulador o si rota la IP DHCP: `--dart-define=MANGO_API_BASE_URL=...`.
 
 **Fecha:** 2026-05-29 · **Commits:** `8d574e6` (Fase 3 Flutter completa) · **Desvíos:** ver arriba.
 
