@@ -114,6 +114,42 @@ class AcpPayload {
     );
   }
 
+  /// Serializa el aviso a un mapa JSON (para cachear el historial local).
+  /// Misma forma que el payload FCM pero con `polygon` ya como lista anidada.
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'msg_type': msgType.toWire(),
+        'event': event,
+        'severity': severity.toWire(),
+        'expires_at': expiresAt.toIso8601String(),
+        'area_desc': areaDesc,
+        'polygon': polygon,
+        'instruction': instruction,
+      };
+
+  /// Reconstruye desde el mapa producido por [toJson] (historial local).
+  factory AcpPayload.fromJson(Map<String, dynamic> json) {
+    final polygonRaw = json['polygon'];
+    final points = <List<double>>[];
+    if (polygonRaw is List) {
+      for (final point in polygonRaw) {
+        if (point is List && point.length == 2) {
+          points.add([(point[0] as num).toDouble(), (point[1] as num).toDouble()]);
+        }
+      }
+    }
+    return AcpPayload(
+      id: json['id'] as String,
+      msgType: AcpMsgType.fromWire((json['msg_type'] as String?) ?? 'Alert'),
+      event: (json['event'] as String?) ?? '',
+      severity: AcpSeverity.fromWire((json['severity'] as String?) ?? 'Minor'),
+      expiresAt: DateTime.parse(json['expires_at'] as String),
+      areaDesc: (json['area_desc'] as String?) ?? '',
+      polygon: points,
+      instruction: (json['instruction'] as String?) ?? '',
+    );
+  }
+
   static List<List<double>> _parsePolygon(String raw) {
     final decoded = jsonDecode(raw);
     if (decoded is! List) {

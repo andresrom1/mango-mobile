@@ -12,6 +12,7 @@ import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/dev/phase_placeholder.dart';
 import '../../features/dev/style_gallery.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/weather/presentation/alertas_config_screen.dart';
 import '../../features/weather/presentation/alertas_screen.dart';
 import '../../shared/widgets/mango_bottom_nav.dart';
 import '../../shared/widgets/mango_scaffold.dart';
@@ -96,7 +97,18 @@ GoRouter router(Ref ref) {
             ],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: '/perfil', builder: (_, _) => const ProfileScreen())],
+            routes: [
+              GoRoute(
+                path: '/perfil',
+                builder: (_, _) => const ProfileScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'alertas',
+                    builder: (_, _) => const AlertasConfigScreen(),
+                  ),
+                ],
+              ),
+            ],
           ),
         ],
       ),

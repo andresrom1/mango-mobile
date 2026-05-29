@@ -3,6 +3,9 @@
          (el GPS nunca sale del teléfono) y notificaciones para el aviso local. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- El push silencioso llega con la app cerrada/en background; leer el GPS
+         desde el isolate de FCM requiere ubicación en background (Android 10+). -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
     <application

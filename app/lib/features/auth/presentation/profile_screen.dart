@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/mango_colors.dart';
 import '../../../core/theme/mango_tokens.dart';
@@ -88,6 +89,15 @@ class ProfileScreen extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: 32),
+          const Overline('Configuración'),
+          const SizedBox(height: 8),
+          _SettingsRow(
+            icon: Icons.bolt_rounded,
+            label: 'Alertas',
+            subtitle: 'Severidades y permiso de ubicación',
+            onTap: () => context.push('/perfil/alertas'),
+          ),
           const Spacer(),
           MangoButton(
             label: 'Cerrar sesión',
@@ -96,6 +106,61 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
         ],
+      ),
+    );
+  }
+}
+
+/// Fila tappable de la sección Configuración del perfil.
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: c.mango),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: MangoFonts.ui,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: c.paper,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(fontFamily: MangoFonts.ui, fontSize: 12, color: c.paperDim),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, size: 20, color: c.paperFaint),
+          ],
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../firebase_options.dart';
 import '../data/acp_dedup_store.dart';
+import '../data/acp_history_store.dart';
 import '../data/acp_local_notifier.dart';
 import '../data/device_location.dart';
 import '../data/weather_prefs_store.dart';
@@ -27,6 +28,7 @@ Future<AcpResult?> _handleAcpData(Map<String, dynamic> data) async {
     prefs: await WeatherPrefsStore.open(),
     getLocation: getDeviceLocation,
     showNotification: notifier.show,
+    history: await AcpHistoryStore.open(),
   );
 
   final result = await processor.process(data);

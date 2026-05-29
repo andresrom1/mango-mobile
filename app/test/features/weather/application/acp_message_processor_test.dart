@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mango_mobile/features/weather/application/acp_message_processor.dart';
 import 'package:mango_mobile/features/weather/data/acp_dedup_store.dart';
+import 'package:mango_mobile/features/weather/data/acp_history_store.dart';
 import 'package:mango_mobile/features/weather/data/weather_prefs_store.dart';
 import 'package:mango_mobile/features/weather/domain/acp_payload.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,12 +32,14 @@ void main() {
 
   late AcpDedupStore dedup;
   late WeatherPrefsStore prefs;
+  late AcpHistoryStore history;
   late List<AcpPayload> shown;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     dedup = await AcpDedupStore.open();
     prefs = await WeatherPrefsStore.open();
+    history = await AcpHistoryStore.open();
     shown = [];
   });
 
@@ -48,6 +51,7 @@ void main() {
         prefs: prefs,
         getLocation: () async => location,
         showNotification: (acp) async => shown.add(acp),
+        history: history,
       );
 
   test('device dentro del polígono → notifica y marca dedup', () async {
@@ -56,6 +60,19 @@ void main() {
     expect(result, AcpResult.notified);
     expect(shown, hasLength(1));
     expect(dedup.hasSeen('urn:oid:a', now: now), isTrue);
+  });
+
+  test('al notificar, guarda el aviso en el historial', () async {
+    await build().process(data(), now: now);
+
+    final entries = history.all();
+    expect(entries, hasLength(1));
+    expect(entries.first.acp.id, 'urn:oid:a');
+  });
+
+  test('device fuera del polígono → NO guarda en el historial', () async {
+    await build(location: (lat: -32.41, lon: -63.23)).process(data(), now: now);
+    expect(history.all(), isEmpty);
   });
 
   test('payload malformado → malformed, no notifica', () async {

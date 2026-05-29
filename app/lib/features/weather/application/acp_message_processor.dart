@@ -1,4 +1,5 @@
 import '../data/acp_dedup_store.dart';
+import '../data/acp_history_store.dart';
 import '../data/weather_prefs_store.dart';
 import '../domain/acp_payload.dart';
 import '../domain/point_in_polygon.dart';
@@ -58,12 +59,17 @@ class AcpMessageProcessor {
     required this.prefs,
     required this.getLocation,
     required this.showNotification,
+    this.history,
   });
 
   final AcpDedupStore dedup;
   final WeatherPrefsStore prefs;
   final LocationGetter getLocation;
   final NotificationShower showNotification;
+
+  /// Historial local de avisos disparados (para la pestaña Alertas). Opcional
+  /// para facilitar los tests del pipeline.
+  final AcpHistoryStore? history;
 
   Future<AcpResult> process(Map<String, dynamic> data, {DateTime? now}) async {
     now ??= DateTime.now();
@@ -98,6 +104,7 @@ class AcpMessageProcessor {
 
     dedup.markSeen(acp.id, acp.expiresAt, now: now);
     await showNotification(acp);
+    await history?.add(acp, firedAt: now);
     return AcpResult.notified;
   }
 }
