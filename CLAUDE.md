@@ -184,3 +184,4 @@ The `scripts/` directory contains Python/PHP scripts used to reverse-engineer th
 - **Comments:** business logic in Argentine Spanish. Variable/function names in English.
 - **Tests required for:** point-in-polygon algorithm, CAP XML parser, reminder date calculation logic.
 - **Package hygiene:** verify pub.dev maintenance status before adding any dependency.
+- **Prohibido el patrón DTO** (regla global del usuario, ver `~/.claude/memory/principle_no_dto.md`). Una sola clase tipada por entidad — `Poliza`, `Risk`, `Pas` — con `factory fromJson` y `toJson` directamente. No crear `PolizaDto` separado de `Poliza`. Lo mismo aplica al backend Laravel: arrays armados en el controller o modelo Eloquent directo, sin `App\DTO\*` ni `JsonResource`.

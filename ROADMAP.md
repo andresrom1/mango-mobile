@@ -232,10 +232,10 @@ Solo Flutter — backend completo desde Fase 2.
 ### Flutter — ⬜
 
 - [ ] Cliente Dio para `/polizas` (con interceptor Sanctum ya existente).
-- [ ] Modelos: `PolizaDto`, `RiesgoCompartidoDto`, `PasDto`.
+- [ ] Modelos de dominio únicos: `Poliza`, `RiesgoCompartido`, `Pas` (clase final con `factory fromJson` + `toJson` directos — **prohibido el patrón DTO**, ver `~/.claude/memory/principle_no_dto.md` y CLAUDE.md root).
 - [ ] `HomeScreen` con stack de cards colapsables, primera expandida.
 - [ ] `PolicyCard` (atom de design): orden por `sum_asegurada` desc, badge de recordatorios.
-- [ ] Sección "Cuenta Compartida" separada con `PasDto` del titular.
+- [ ] Sección "Cuenta Compartida" separada con el `Pas` del titular.
 - [ ] Bloque PAS único en la pantalla + botones `tel:` / `wa.me/` con `url_launcher`.
 - [ ] Bottom nav 5 tabs: Inicio · Documentos · Siniestro · Alertas · Perfil.
 - [ ] Cache offline en drift + refresh pull-to-foreground + pull-to-refresh.
