@@ -78,18 +78,68 @@ Login Google/Apple, sesión persistida, token llegando al backend. **Alcance amp
 
 ---
 
-## Fase 2 — Mock endpoints (workflow-assistant)  ⬜
+## Fase 2 — Mock endpoints (workflow-assistant)  ✅
 
-Endpoints `/api/mobile/v1/` devolviendo data seed.
+Endpoints `/api/mobile/v1/` devolviendo data seed. **Alcance extendido:** además del scope original, se cerraron las dos deudas que arrastraba Fase 1 (snackbar invisible en login + doc UX del email en checkout).
 
-- [ ] `routes/mobile.php` registrado en `bootstrap/app.php`
-- [ ] Controladores `App\Http\Controllers\Mobile\*`
-- [ ] Modelo: vehículo `hasMany` pólizas con estado (`vigente`/`emitida`/`vencida`) — no asumir 1:1
-- [ ] Seeders: `PasSeeder`, `PolizaSeeder`, `SharedRiskSeeder` (sin MobileUserSeeder)
-- [ ] Endpoints: polizas, siniestro, contactos-emergencia (CRUD), emergencia/notificar, tracking, shared-risks, referidos
-- [ ] Formato de error estándar (`message`/`code`/`errors`)
+### Schema
 
-**Fecha:** — · **Commits:** — · **Desvíos:** —
+- [x] `routes/mobile.php` registrado en `bootstrap/app.php` (heredado de Fase 1).
+- [x] `UserRole::Pas` + `users.metadata` JSONB (perfil del PAS: matricula/phone/avatar_url). Decidido: STI + JSONB también en `users` por consistencia con `risks`.
+- [x] `customers.pas_id` FK suave a `users` (nullable, nullOnDelete). Modelo "asesor dedicado": un PAS por cliente, asignado al crear el Lead.
+- [x] `risks` (STI + JSONB): bien asegurado extensible a moto/hogar/AP/vida sin migraciones — atributos type-specific en `metadata` (para vehicle: patente/marca/modelo/version/year/combustible/uso/codigo_postal). `App\Models\Vehicle` (chat de cotización) queda intocado en su dominio.
+- [x] `polizas` `hasMany` por `risks` con `estado` enum (`vigente`/`emitida`/`vencida`) — no asumir 1:1. `sum_asegurada` vive en póliza (puede cambiar por renovación).
+- [x] `shared_risks` (Cuenta Compartida): match por email (Pattern C), token + expires_at + accepted_at + revoked_at. Estados derivados de timestamps, no enum.
+- [x] `emergency_contacts` (máx 3 en código) y `emergency_tracking_tokens` (TTL 4hs default).
+
+### Seeders
+
+- [x] `MobilePasSeeder` configurable vía `MANGO_DEV_PAS_*` (email/name/matricula/phone/avatar_url).
+- [x] `CustomerSeeder` extendido: asigna `pas_id` a todos los Customers.
+- [x] `MobileRiskSeeder`: 3 vehículos (Tomás / Lucía / Dev MANGO) cada uno con póliza vigente; 1 `SharedRisk` aceptado de Tomás → email Dev MANGO (para ver Cuenta Compartida en la Home).
+- [x] No se creó `MobileUserSeeder` — los MobileAccount nacen al loguearse desde la app.
+
+### Endpoints (todos bajo `auth:mobile`, formato estándar `{message, code, errors?}`)
+
+- [x] `GET /polizas` — bloque PAS + `polizas_propias` (orden por `sum_asegurada` desc) + `riesgos_compartidos` (match por email del autenticado, excluye revocados/expirados).
+- [x] `GET /polizas/{id}` — detalle. 403 si no es propia ni compartida.
+- [x] `POST /siniestro` — resuelve PAS (titular → fallback shared_risk de mayor `sum_asegurada`), 422 `NO_PAS_ASSIGNED` si no hay candidato. Rate-limit `throttle:5,1`.
+- [x] `GET/POST/PUT/DELETE /contactos-emergencia` con máx 3.
+- [x] `POST /emergencia/notificar` (Estado 1/2) + `DELETE /emergencia/tracking/{token}` (Estado 4). Rate-limit `throttle:3,1`.
+- [x] `GET /track/{token}` público en `routes/web.php` (sin auth, el token es la autorización).
+- [x] `GET /shared-risks/{polizaId}` + `POST /shared-risks/invitar` (idempotente por email, máx 2 activos) + `DELETE /shared-risks/{polizaId}/{conductorId}`.
+- [x] `GET /referidos/link` (stub, feature 4.7 postergado).
+
+### Error handler estándar
+
+- [x] `App\Exceptions\Api\ApiException` clase base con `code` (SCREAMING_SNAKE_CASE), `httpStatus`, `errors` opcionales.
+- [x] Renderers en `bootstrap/app.php` aplican el contrato solo a `/api/mobile/v1/*`: `ApiException`, `ValidationException` (`VALIDATION_FAILED`), `AuthenticationException` (`UNAUTHENTICATED`), fallback HTTP (`NOT_FOUND`/`METHOD_NOT_ALLOWED`/`TOO_MANY_REQUESTS`/`INTERNAL_ERROR`).
+- [x] 59 tests Pest en `tests/Feature/Mobile/` cubriendo schema, error handler y los 7 endpoints + el endpoint público. PHPStan 0 errores.
+
+### Deuda de Fase 1 cerrada
+
+- [x] SnackBar de errores visible sobre tema NOIR (`bad` como bg + `ink` como texto, icono + clearSnackBars previo). Commit `c73d063` en mango-mobile.
+- [x] Doc UX en `workflow-assistant/docs/mobile-onboarding-ux.md`: el email del checkout es la llave de la app + canal de invitaciones a Cuenta Compartida. Commit `5cb0625`.
+
+### Decisiones / desvíos clave
+
+- **Mock laxo en `/polizas`** (decisión del usuario en cuestionario inicial): cuando un MobileAccount no está linkeado vía DNI, matcheamos Customer por email automáticamente (`MobileAccount::resolveCustomerForMock()`). Cuando lleguen las APIs reales esto vuelve a linking estricto.
+- **PAS modelado como User con role=pas + metadata JSONB**, no tabla dedicada. Consistente con la decisión de STI+JSONB para Risk. Andrés es su propio PAS y propio cliente (opción 1 elegida): tres rows distintos en `users`/`customers`/`mobile_accounts` con el mismo email — sin conflicto porque las tablas están desacopladas desde Fase 1.
+- **Risk en lugar de InsuredVehicle**: nombre más extensible para los próximos tipos (moto/hogar/AP/vida) sin renombrar tabla.
+- **Vehículo↔póliza 1:N** con `polizas.estado`. Constraint "una sola vigente por Risk" vive en código, no en DB (evita partial index PG-specific y simplifica testing en SQLite).
+- **Códigos snake_case de Fase 1** (`invalid_firebase_token`, `apple_relay_email`) se dejan como están — la app ya los consume; uniformizar a SCREAMING_SNAKE_CASE es deuda.
+- **Bug Write silencioso en migración `pas_id`**: la primera versión de la migración quedó vacía y fue committeada así (la columna nunca se creó). Detectado cuando el seeder rompió con `no existe la columna «pas_id»`. Corregido con reset del registro en `migrations` + re-apply. Registrado en memoria del proyecto (`feedback_verify_migrations_against_db.md`): después de `migrate`, verificar columnas contra `information_schema`, no confiar solo en "DONE".
+- **`MobilePasSeeder` con `firstOrCreate` por email**: la primera corrida sin env creó el placeholder Lucía Fernández (`pas@pasmobile.com`); setear `MANGO_DEV_PAS_EMAIL` después no agrega el PAS real porque el seeder es idempotente por la primera row. Para activar tu identidad: borrar el placeholder antes de re-seedear, o setear el env antes de la primera corrida.
+
+### Pendientes diferidos a Fase 3
+
+- WhatsApp dispatch real en `POST /siniestro` y `POST /emergencia/notificar` — hoy solo se devuelve el PAS resuelto + el tracking_url. Cuando se integre la API de WhatsApp Business, agregar el dispatch en los TODO comentados.
+- Endpoint `PATCH /emergencia/tracking/{token}/posicion` para que el dispositivo actualice lat/lon cada 2 min — no agregado en Fase 2 porque depende de la lógica de cliente de Fase 7.
+- Uniformizar códigos de error de Fase 1 a SCREAMING_SNAKE_CASE.
+- HTML real con mapa en `GET /track/{token}` (hoy devuelve JSON).
+- Refactor "Customer → Lead" en su propia fase de housekeeping (~50 referencias en chat de cotización).
+
+**Fecha:** 2026-05-28 · **Commits (workflow-assistant):** `b2e70e9` (snapshot WIP) · `5cb0625` (docs UX) · `05c506d` (UserRole+metadata) · `f7fa58c` (pas_id, vacío) · `1a95939` (risks+polizas) · `ed3e4b3` (shared_risks) · `09b1640` (emergency tables) · `99dd29c` (seeders + fix pas_id) · `f90828b` (error handler) · `4ced3f6` (GET /polizas) · `c4af4ad` (POST /siniestro) · `be39647` (contactos-emergencia) · `3533963` (emergencia + track público) · `9b68af9` (shared-risks) · `035079a` (referidos stub). **Commit mango-mobile:** `c73d063` (SnackBar NOIR). · **Desvíos:** ver arriba.
 
 ---
 
