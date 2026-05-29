@@ -12,6 +12,7 @@ import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/dev/phase_placeholder.dart';
 import '../../features/dev/style_gallery.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/weather/presentation/alertas_screen.dart';
 import '../../shared/widgets/mango_bottom_nav.dart';
 import '../../shared/widgets/mango_scaffold.dart';
 
@@ -90,7 +91,7 @@ GoRouter router(Ref ref) {
             routes: [
               GoRoute(
                 path: '/alertas',
-                builder: (_, _) => const PhasePlaceholder(title: 'Alertas', phase: 'Fase 4.4'),
+                builder: (_, _) => const AlertasScreen(),
               ),
             ],
           ),
