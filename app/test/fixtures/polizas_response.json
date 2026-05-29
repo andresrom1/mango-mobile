@@ -1,0 +1,50 @@
+{
+  "pas": {
+    "id": 1,
+    "name": "Andy",
+    "matricula": "88.241",
+    "phone": "+5493516280778",
+    "avatar_url": null
+  },
+  "polizas_propias": [
+    {
+      "id": 3,
+      "risk_id": 3,
+      "label": "Toyota Corolla 2021",
+      "patente": "AE 428 LM",
+      "numero": "POL-2026-100042",
+      "company": "La Caja Seguros",
+      "coverage": "Todo riesgo C",
+      "coverage_detail": "Daños totales + parciales + robo",
+      "sum_asegurada": "14200000.00",
+      "cuota": "78450.00",
+      "cuota_due": "2026-06-05",
+      "vigencia": "2026-11-29",
+      "estado": "vigente",
+      "metadata": {
+        "uso": "particular",
+        "year": 2021,
+        "marca": "Toyota",
+        "modelo": "Corolla",
+        "patente": "AE 428 LM",
+        "version": "XEI 2.0 CVT",
+        "combustible": "nafta",
+        "codigo_postal": "1426"
+      }
+    }
+  ],
+  "riesgos_compartidos": [
+    {
+      "id": 1,
+      "risk_id": 1,
+      "label": "Honda Civic 2022",
+      "patente": "AG 112 PK",
+      "titular": "Tomás Iglesias",
+      "company": "La Caja Seguros",
+      "coverage": "Todo riesgo C",
+      "sum_asegurada": "12800000.00",
+      "vigencia": "2026-12-29",
+      "pas": null
+    }
+  ]
+}

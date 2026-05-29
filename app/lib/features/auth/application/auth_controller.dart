@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/storage/secure_token_store.dart';
+import '../../home/data/polizas_repository.dart';
 import '../data/auth_api.dart';
 import '../domain/auth_state.dart';
 import '../domain/auth_user.dart';
@@ -99,6 +100,12 @@ class AuthController extends _$AuthController {
     await _api.logout();
     await _service.signOut();
     await _store.clear();
+    // Limpia el cache offline de la Home — Fase 3.
+    try {
+      await ref.read(polizasRepositoryProvider).clearCache();
+    } catch (_) {
+      // Si drift no inicializó (p. ej. tests), seguimos.
+    }
     state = const AuthUnauthenticated();
   }
 

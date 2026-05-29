@@ -35,3 +35,17 @@ String monthName(int month, {bool short = true}) {
 
 /// Normaliza espacios en una patente, sin separadores decorativos.
 String spacedPatente(String p) => p.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// Formato de pesos argentinos sin decimales: `$14.200.000`. Punto como
+/// separador de miles, sin centavos (las pólizas se muestran en enteros).
+String fmtArs(num value) {
+  final int entero = value.round();
+  final String raw = entero.toString();
+  final StringBuffer out = StringBuffer();
+  for (int i = 0; i < raw.length; i++) {
+    final int fromRight = raw.length - i;
+    if (i > 0 && fromRight % 3 == 0) out.write('.');
+    out.write(raw[i]);
+  }
+  return '\$$out';
+}

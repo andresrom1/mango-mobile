@@ -58,17 +58,27 @@ dependencies:
   # Hash del nonce para Sign in with Apple (SHA-256)
   crypto: ^3.0.6
 
+  # Launcher de tel: y wa.me/ — CTAs del bloque PAS (Fase 3)
+  url_launcher: ^6.3.1
+
+  # Cache offline (Fase 3): blob JSON por usuario en SQLite
+  drift: ^2.20.3
+  sqlite3_flutter_libs: ^0.5.24
+  path_provider: ^2.1.5
+  path: ^1.9.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
   flutter_lints: ^6.0.0
 
-  # Codegen de providers Riverpod
+  # Codegen de providers Riverpod + drift
   build_runner: ^2.4.13
   riverpod_generator: ^2.6.3
   custom_lint: ^0.7.0
   riverpod_lint: ^2.6.3
+  drift_dev: ^2.20.3
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

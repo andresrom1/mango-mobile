@@ -1,60 +1,295 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/mango_colors.dart';
+import '../../../core/theme/mango_tokens.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../application/home_controller.dart';
+import '../domain/home_bundle.dart';
+import 'pas_block.dart';
+import 'policy_card.dart';
+import 'shared_risk_card.dart';
 
-/// Home — placeholder de Fase 0. El stack de cards de pólizas se construye en
-/// la fase de Home. Por ahora muestra el chrome de marca + acceso al Style
-/// Gallery para validar el design system. Se renderiza dentro del shell, por
-/// eso no trae Scaffold propio.
-class HomeScreen extends StatelessWidget {
+/// Pantalla principal — stack de pólizas + bloque PAS + cuenta compartida.
+///
+/// Refresh strategy (spec v2 §"Refresco de datos"): pull-to-refresh + pull
+/// al volver al foreground. Sin polling.
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(homeControllerProvider.notifier).refresh();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final async = ref.watch(homeControllerProvider);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 8, 22, 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const MangoLogo(height: 22),
-                CircleIcon(icon: Icons.notifications_none_rounded, badge: true, onTap: () {}),
-              ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 8, 22, 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const MangoLogo(height: 22),
+              CircleIcon(
+                icon: Icons.notifications_none_rounded,
+                badge: true,
+                onTap: () {},
+              ),
+            ],
+          ),
+        ),
+        EmergencyBar(onSiniestro: () {}, onAyuda: () {}),
+        Expanded(
+          child: async.when(
+            loading: () => const _LoadingState(),
+            error: (e, _) => _ErrorState(
+              onRetry: () =>
+                  ref.read(homeControllerProvider.notifier).refresh(),
+            ),
+            data: (bundle) => RefreshIndicator(
+              backgroundColor: c.inkSoft,
+              color: c.mango,
+              onRefresh: () =>
+                  ref.read(homeControllerProvider.notifier).refresh(),
+              child: bundle.isEmpty
+                  ? const _EmptyState()
+                  : _HomeContent(bundle: bundle),
             ),
           ),
-          EmergencyBar(onSiniestro: () {}, onAyuda: () {}),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Overline('Fase 0'),
-                  const SizedBox(height: 8),
-                  Text('Inicio', style: Theme.of(context).textTheme.displayMedium),
-                  const SizedBox(height: 12),
-                  Text(
-                    'El stack de pólizas se implementa en la fase de Home.',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: c.paperDim),
-                  ),
-                  const SizedBox(height: 24),
-                  OutlinePill(
-                    label: 'Ver Style Gallery',
-                    dot: true,
-                    size: PillSize.lg,
-                    onTap: () => context.push('/style-gallery'),
-                  ),
-                ],
-              ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeContent extends StatefulWidget {
+  const _HomeContent({required this.bundle});
+
+  final HomeBundle bundle;
+
+  @override
+  State<_HomeContent> createState() => _HomeContentState();
+}
+
+class _HomeContentState extends State<_HomeContent> {
+  /// Tracking de expansión por id de póliza / risk_id en compartidos.
+  late final Set<String> _expanded;
+
+  @override
+  void initState() {
+    super.initState();
+    _expanded = {};
+    // Primera card propia expandida por defecto (spec v2 §3).
+    if (widget.bundle.polizasPropias.isNotEmpty) {
+      _expanded.add('p:${widget.bundle.polizasPropias.first.id}');
+    }
+  }
+
+  void _toggle(String key) {
+    setState(() {
+      if (!_expanded.add(key)) _expanded.remove(key);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bundle = widget.bundle;
+    final pas = bundle.pas;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        if (pas != null) ...[
+          PasBlock(pas: pas),
+          const SizedBox(height: 22),
+        ],
+        if (bundle.polizasPropias.isNotEmpty) ...[
+          _SectionLabel(label: 'Tus pólizas', count: bundle.polizasPropias.length),
+          const SizedBox(height: 10),
+          for (var i = 0; i < bundle.polizasPropias.length; i++) ...[
+            PolicyCard(
+              poliza: bundle.polizasPropias[i],
+              expanded: _expanded.contains('p:${bundle.polizasPropias[i].id}'),
+              onToggle: () => _toggle('p:${bundle.polizasPropias[i].id}'),
+              highlight: i == 0,
+            ),
+            if (i < bundle.polizasPropias.length - 1)
+              const SizedBox(height: 12),
+          ],
+        ],
+        if (bundle.riesgosCompartidos.isNotEmpty) ...[
+          const SizedBox(height: 28),
+          _SectionLabel(
+            label: 'Cuenta compartida',
+            count: bundle.riesgosCompartidos.length,
+          ),
+          const SizedBox(height: 10),
+          for (var i = 0; i < bundle.riesgosCompartidos.length; i++) ...[
+            SharedRiskCard(
+              risk: bundle.riesgosCompartidos[i],
+              expanded:
+                  _expanded.contains('s:${bundle.riesgosCompartidos[i].riskId}'),
+              onToggle: () =>
+                  _toggle('s:${bundle.riesgosCompartidos[i].riskId}'),
+            ),
+            if (i < bundle.riesgosCompartidos.length - 1)
+              const SizedBox(height: 12),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.label, required this.count});
+
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
+      child: Row(
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: TextStyle(
+              fontFamily: MangoFonts.ui,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: c.paper,
+              letterSpacing: 2.2,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '· ${count.toString().padLeft(2, '0')}',
+            style: TextStyle(
+              fontFamily: MangoFonts.mono,
+              fontSize: 10,
+              color: c.paperDim,
+              letterSpacing: 1.4,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LoadingState extends StatelessWidget {
+  const _LoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: CircularProgressIndicator(
+        color: context.colors.mango,
+        strokeWidth: 2,
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Overline('No pudimos cargar'),
+          const SizedBox(height: 8),
+          Text(
+            'Algo se cortó entre vos y el servidor.',
+            style: Theme.of(context).textTheme.displaySmall,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Probá de nuevo en un momento.',
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: c.paperDim),
+          ),
+          const SizedBox(height: 24),
+          OutlinePill(
+            label: 'Reintentar',
+            size: PillSize.lg,
+            onTap: onRetry,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(24),
+      children: [
+        const SizedBox(height: 60),
+        const Overline('Sin pólizas'),
+        const SizedBox(height: 8),
+        Text(
+          'No tenés pólizas asociadas a tus datos todavía.',
+          style: Theme.of(context).textTheme.displaySmall,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Si pensás que es un error, escribile a tu PAS o al equipo de MANGO.',
+          style:
+              Theme.of(context).textTheme.bodyLarge?.copyWith(color: c.paperDim),
+        ),
+        const SizedBox(height: 24),
+        OutlinePill(
+          label: 'Ver Style Gallery',
+          size: PillSize.lg,
+          dot: true,
+          onTap: () => GoRouter.of(context).push('/style-gallery'),
+        ),
+      ],
     );
   }
 }
