@@ -1,4 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Feature 4.4 — alertas meteo. Ubicación para el point-in-polygon on-device
+         (el GPS nunca sale del teléfono) y notificaciones para el aviso local. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
     <application
         android:label="mango_mobile"
         android:name="${applicationName}"

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'features/weather/application/weather_messaging.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -12,6 +13,10 @@ Future<void> main() async {
   // todavía es placeholder). Lo atrapamos para que la app igual arranque en dev.
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+    // Feature 4.4 — suscribe al topic acp-ar y registra los handlers del push
+    // silencioso. Depende de Firebase ya inicializado.
+    await WeatherMessaging.init();
   } catch (e) {
     debugPrint('⚠️  Firebase init falló: $e');
     debugPrint('    Corré `flutterfire configure` desde app/ para generar firebase_options.dart.');
