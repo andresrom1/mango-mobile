@@ -17,7 +17,7 @@
 | 1 | Auth (OAuth real + claim DNI) | ✅ |
 | 2 | Mock endpoints workflow-assistant | ✅ |
 | 3 | Home (stack de pólizas) | ✅ |
-| 4 | Alertas Meteorológicas ⭐ | ⬜ — feature 100% real |
+| 4 | Alertas Meteorológicas ⭐ | 🚧 — código completo, falta E2E en device |
 | 5 | Documentación Digital | ⬜ — local-only |
 | 6 | Tuve un Siniestro | ⬜ — backend listo |
 | 7 | Necesito Ayuda | ⬜ — backend listo |
@@ -257,29 +257,47 @@ Home real consumiendo `/polizas` con cache offline. Solo Flutter — backend cer
 
 ---
 
-## Fase 4 — Alertas Meteorológicas ⭐  ⬜
+## Fase 4 — Alertas Meteorológicas ⭐  🚧
 
-Único feature 100% real desde el día 1. Diseño visual: ver Claude Design. **El GPS no sale del dispositivo** (constraint no-negociable).
+Único feature 100% real desde el día 1. **El GPS no sale del dispositivo** (constraint no-negociable). Todo el código (backend + Flutter) está escrito y testeado; falta la verificación end-to-end en device físico, que requiere `flutterfire configure` real (el `firebase_options.dart` bundleado sigue siendo placeholder).
 
-### Backend — ⬜
+### Backend (workflow-assistant) — ✅
 
-- [ ] Migración `acp_procesados` (id, expires_at, processed_at) para dedup server-side.
-- [ ] Scheduler cada 5 min (`Schedule::command(...)`) que poll `https://ssl.smn.gob.ar/feeds/avisocorto_GeoRSS.xml`.
-- [ ] Parser CAP XML → payload normalizado (id, msg_type, event, severity, expires_at, polygon, instruction).
-- [ ] Fan-out al topic FCM `acp-ar` usando `kreait/firebase-php` (ya instalado en Fase 1, trae Messaging).
-- [ ] Tests del parser CAP (XML fixtures del SMN reales).
+- [x] Migración `acp_procesados` (id PK string, expires_at indexado, processed_at) para dedup server-side. Verificada contra `information_schema`. Modelo `AcpProcesado` (PK string, sin timestamps).
+- [x] `CapFeedParser` puro (sin HTTP): `parseRssIndex` (filtra al dominio CAP del SMN) + `parseCapAlert` (descarta status≠Actual, msgType inválido, vencidos, polígono <3 vértices; tolera vértices basura). 12 tests con fixtures reales del SMN.
+- [x] `SmnAcpFetcher` (capa HTTP aislada): timeouts agresivos (3s/8s) + 1 retry, logea y devuelve null sin abortar.
+- [x] `FcmTopicPublisher`: fan-out data-only al topic `acp-ar` con `kreait/firebase-php` (`CloudMessage::withTopic`). Todos los values stringificados; polígono en JSON.
+- [x] Comando `smn:test-push {ciudad} {--severity}` con polígonos hardcodeados de Carlos Paz / Villa María para testing manual. **Smoke test FCM verde** (credenciales del service account confirmadas).
+- [x] Comando `smn:poll-acp` orquestador: fetch → parse → filtro severidad (Severe+Extreme) → dedup → publish → cleanup (>7 días). Cadencia estacional self-check (Oct-Mar 12 min / Abr-Sep 30 min). 5 tests Pest (publish, dedup, filtro, cleanup, skip de tick). PHPStan 0 errores.
 
-### Flutter — ⬜
+### Flutter (app/) — 🚧
 
-- [ ] `firebase_messaging` ^15.x + suscripción al topic `acp-ar` en cold start.
-- [ ] Handler de push silencioso (`data-only`) que despierta el código aún con app cerrada.
-- [ ] `pointInPolygon()` ray casting + **tests con polígonos reales del SMN**.
-- [ ] Parser CAP cliente + dedup en `shared_preferences` (TTL = `expires_at`) + **tests dedup**.
-- [ ] Lectura GPS one-shot con `geolocator` (permiso "while in use") + decisión de notificación local.
-- [ ] Pantalla de config (toggle por severidad: Minor / Moderate / Severe / Extreme) + footer CC BY 4.0.
-- [ ] Manejo de iOS push silencioso impredecible (ver spec v2 §4.4 "Limitación conocida").
+- [x] Deps: `firebase_messaging`, `geolocator`, `flutter_local_notifications`, `permission_handler`, `shared_preferences` (versiones resueltas contra `firebase_core ^3.8`).
+- [x] `WeatherMessaging.init`: suscripción al topic `acp-ar` + handlers de foreground y **background isolate** (top-level `vm:entry-point`, re-init de Firebase).
+- [x] `pointInPolygon()` ray-casting on-device + **tests con polígonos reales del SMN** (Formosa) y de `smn:test-push` (Carlos Paz / Villa María), incluyendo cóncavo y bordes.
+- [x] `AcpPayload` (entidad única, `fromFcmData` parsea el data message FCM plano) + `AcpDedupStore` en `shared_preferences` con TTL = `expires_at` + **tests de dedup**.
+- [x] `AcpMessageProcessor`: pipeline completo (parse → vencido → severidad → dedup → GPS → point-in-polygon → notificar). El dedup se marca recién al notificar para permitir reintento. 8 tests cubren todos los caminos.
+- [x] Lectura GPS one-shot con `geolocator` (timeout corto + fallback last-known); devuelve null sin permiso. `AcpLocalNotifier` con canal Android + notificación local.
+- [x] Pantalla Alertas: 4 switches de severidad (default Severe+Extreme), banner de limitación iOS, footer CC BY 4.0. `WeatherPrefsController` (Riverpod) persiste en `shared_preferences` — mismo store que lee el isolate de background.
+- [ ] **Verificación end-to-end en device físico (Motorola Edge 50)** — pendiente: requiere `flutterfire configure` real + `smn:test-push carlos-paz` con el device dentro/fuera del polígono.
 
-**Fecha:** — · **Commits:** — · **Desvíos:** —
+### Decisiones / desvíos clave
+
+- **Feed: `rss_acpCAP.xml` en lugar de `avisocorto_GeoRSS.xml`** (que indicaba la spec). El GeoRSS no expone los campos CAP estructurados (`cap:identifier`, `cap:severity`, `cap:expires`, `cap:msgType`) que se necesitan para dedup, filtro por severidad y descarte de vencidos. El RSS índice apunta a los XMLs CAP individuales que sí los tienen. Aprobado por el usuario.
+- **Cadencia estacional 12/30 min** (Oct-Mar tormentas / Abr-Sep) en lugar de "cada 5 min" fijo de la spec. El scheduler corre cada 5 min y el comando hace self-check del tick (`minute % intervalo`), así cambiar la cadencia es una línea sin tocar el scheduler. Decisión del usuario tras discutir el riesgo de la ventana de ~1h de vigencia de los ACP.
+- **Doble filtro de severidad**: el backend solo reenvía Severe+Extreme (decisión de producto, ahorra pushes); el cliente además filtra por las preferencias del usuario. Hoy coinciden en el default.
+- **`firebase_messaging`/`flutter_local_notifications` ^21** (no ^15/^17 de la spec) por resolución de versiones contra `firebase_core ^3.8` + Dart SDK actual. La v21 de local_notifications cambió a API de parámetros nombrados (`initialize(settings:)`, `show(id:...)`).
+- **Background isolate Android desde el día 1**; iOS push silencioso impredecible documentado en un banner en la pantalla Alertas (spec v2 §4.4 "Limitación conocida"). No se difiere la entrega a iOS, solo se advierte.
+- **El GPS nunca sale del device**: `getDeviceLocation()` solo se usa localmente para el point-in-polygon; nada se envía al backend, que solo hace fan-out al topic.
+- **Stores sin Riverpod** (`AcpDedupStore`, `WeatherPrefsStore`): el isolate de background de FCM arranca limpio y no tiene el `ProviderContainer`, así que ambos abren su propia instancia de `SharedPreferences`.
+
+### Pendientes / deuda
+
+- **Verificación E2E en device** (gate de cierre): correr la app en el Motorola Edge 50 con Firebase configurado de verdad y disparar `smn:test-push carlos-paz` (device dentro → notifica) y `villa-maria` (device fuera → descarta silencioso).
+- **Observabilidad del queue/scheduler**: confirmar que el cron de Laravel y el scheduler estén corriendo en el entorno de deploy (hoy probado solo en local).
+- El `msgType` `Cancel` hoy se trata igual que un `Alert` en el cliente (se notifica). UX futura podría diferenciarlo ("aviso cancelado").
+
+**Fecha:** 2026-05-29 (código) · **Commits (workflow-assistant):** `75dcb6e` (migración + modelo) · `f178575` (CapFeedParser + SmnAcpFetcher + fixtures) · `58c62ae` (FcmTopicPublisher + smn:test-push) · `9aecf6a` (smn:poll-acp + scheduling). **Commits (mango-mobile):** `a37179d` (deps + dominio ACP + point-in-polygon) · `5ed7a3a` (pipeline on-device + stores) · `54a8807` (FCM/geolocator/notificación) · `502f99a` (pantalla Alertas). **Desvíos:** ver arriba.
 
 ---
 
