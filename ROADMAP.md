@@ -346,7 +346,12 @@ Storage 100% local, sin backend. No requiere endpoint nuevo. **Alcance ampliado*
 - **Deps**: `image_picker 1.2.2`, `file_picker 11.0.2` (API estática `FilePicker.pickFiles`, ya no `.platform`), `photo_view 0.15.0`, `pdfx 2.9.2` (elegido sobre Syncfusion por licencia). `pdfx` re-exporta `photo_view`.
 - **`HairlineHeader` ganó `countLabel`** (string libre "2/4") sin romper el `count` int existente.
 
-**Fecha:** 2026-05-30 · **Commits:** ver abajo · **Desvíos:** ver arriba.
+### Pendiente
+
+- **Verificación en device físico.** Se cerró con `flutter analyze` limpio + `flutter test` 67/67, pero **no se levantó en hardware**: falta validar en el Motorola el flujo real cámara/galería/file-picker → persistencia → visor PDF/imagen → reemplazar/eliminar → 2º vehículo, y el render exacto de las cards. (El usuario confirmó en device que el flujo de subida funciona; falta la pasada completa de validación visual.)
+- **Detalles menores de UX** señalados por el usuario, a refinar en una pasada futura.
+
+**Fecha:** 2026-05-30 · **Commits:** `4710bf3` (deps) · `d3999a8` (schema drift v2 + HairlineHeader.countLabel) · `77804d2` (dominio/repo/controllers) · `4fbbf50` (pantalla/visor/selector + router + Info.plist) · `2335dd9` (tests) · `2dbde42` (roadmap) · `d3c4f7e` (UX: cards Personal/Vehículos + contraste). **Desvíos:** ver arriba.
 
 ---
 
