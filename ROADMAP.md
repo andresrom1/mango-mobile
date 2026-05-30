@@ -18,7 +18,7 @@
 | 2 | Mock endpoints workflow-assistant | ✅ |
 | 3 | Home (stack de pólizas) | ✅ |
 | 4 | Alertas Meteorológicas ⭐ | ✅ — E2E verificado en device · pendiente pulido de diseño (ver nota) |
-| 5 | Documentación Digital | ⬜ — local-only |
+| 5 | Documentación Digital | ✅ — local-only |
 | 6 | Tuve un Siniestro | ⬜ — backend listo |
 | 7 | Necesito Ayuda | ⬜ — backend listo |
 | 8 | Recordatorios | ⬜ — local-only |
@@ -319,20 +319,34 @@ Decidir además: historial vs detalle (o ambos), y si se dibuja el polígono on-
 
 ---
 
-## Fase 5 — Documentación Digital  ⬜
+## Fase 5 — Documentación Digital  ✅
 
-Storage 100% local, sin backend. No requiere endpoint nuevo.
+Storage 100% local, sin backend. No requiere endpoint nuevo. **Alcance ampliado** respecto al plan original tras discusión de dominio con el PAS (ver desvíos).
 
-### Flutter — ⬜
+### Flutter — ✅
 
-- [ ] 4 slots fijos: Póliza · Tarjeta circulación · Autorización · Licencia.
-- [ ] Cámara (`camera` o `image_picker`) + file picker (`file_picker`) para PDF/imagen.
-- [ ] Almacenamiento en filesystem (`path_provider` + directorio app-specific) — no aparece en galería.
-- [ ] Tabla drift `document_slots` (slot_id, filename, mime_type, captured_at) para metadata.
-- [ ] Visor pantalla completa con `photo_view` (imagen) y `pdfx` o `syncfusion_flutter_pdfviewer` (PDF).
-- [ ] Sin verificación de versiones, sin auditoría — cliente es único responsable (spec v2 §4.1).
+- [x] Modelo de slots replanteado: **Personal** (Licencia) + **N bloques de vehículo** (sin límite), cada uno con 4 slots: Tarjeta verde o autorización · Tarjeta de circulación · Póliza · VTV/RTO. Cada slot lleva etiqueta legal (`OBLIGATORIA`/`RECOMENDADA`) y subtítulo curado.
+- [x] Vehículos **100% client-managed** (propios o prestados) con "+ Agregar vehículo"; atajo que pre-carga las patentes aseguradas desde el cache de Home (`vehicleSuggestionsProvider`). Esto **elimina el problema del huérfano** (no se derivan del backend).
+- [x] Captura con cámara/galería (`image_picker`) + file picker (`file_picker`) para PDF/imagen. Selector de origen en bottom sheet.
+- [x] Almacenamiento en `<appDocs>/documents/` (`path_provider`) — directorio app-specific, no aparece en galería ni MediaStore.
+- [x] Tabla drift `document_slots` + `document_vehicles` (schema v2 + migración), **scopeadas por email** para no filtrar documentos entre cuentas en un mismo device. Entidades = filas drift (sin DTO).
+- [x] Visor full-screen: `photo_view` (imagen, pinch-zoom) y `pdfx` (PDF). Acciones de reemplazar/eliminar en el AppBar.
+- [x] Bloque informativo "¿Qué tenés que llevar para circular?" (copy del PAS) + nota de almacenamiento local. Sin verificación de versiones, sin auditoría (spec v2 §4.1).
+- [x] Pestaña `/documentos` reemplaza el `PhasePlaceholder` en el bottom nav.
+- [x] iOS: `NSCameraUsageDescription` + `NSPhotoLibraryUsageDescription` en `Info.plist`.
+- [x] Tests: `document_kind_test` (catálogo/etiquetas/orden) + smoke test de `DocumentsScreen`. `flutter analyze` limpio, `flutter test` 67/67 verde.
 
-**Fecha:** — · **Commits:** — · **Desvíos:** —
+### Decisiones / desvíos clave
+
+- **De "4 slots fijos" a "Personal + N vehículos".** El plan original asumía 1 auto. Con el PAS se separó **persona** (licencia, una sola) de **auto** (resto), y se permitió que el cliente cargue varios vehículos sin límite (vive en su dispositivo). Resuelve el caso real de 2+ autos sin pisar documentos.
+- **Slot combinado "Tarjeta verde o autorización".** La cédula verde (titular) y la autorización a terceros resuelven el mismo problema (acreditar quién puede manejar el auto) → un solo slot `OBLIGATORIA`. Contexto: la cédula azul fue derogada (mayo 2024); el reemplazo es la autorización digital de Mi Argentina. La app guarda el screenshot/PDF de esa autorización.
+- **Nomenclatura del PAS.** "Tarjeta verde" (término coloquial) como único nombre; "Tarjeta de circulación" se mantuvo para el comprobante del seguro (Art. 68) pese a la colisión con "tarjeta verde", por pedido explícito. Subtítulos lockeados con el PAS.
+- **Sin slot de DNI** (fuera de scope: ya vive en Mi Argentina, no es doc del seguro).
+- **Documentos NO se borran en logout** (son del usuario, persisten); solo el cache de `/polizas` se limpia. El scoping por email evita fuga entre cuentas.
+- **Deps**: `image_picker 1.2.2`, `file_picker 11.0.2` (API estática `FilePicker.pickFiles`, ya no `.platform`), `photo_view 0.15.0`, `pdfx 2.9.2` (elegido sobre Syncfusion por licencia). `pdfx` re-exporta `photo_view`.
+- **`HairlineHeader` ganó `countLabel`** (string libre "2/4") sin romper el `count` int existente.
+
+**Fecha:** 2026-05-30 · **Commits:** ver abajo · **Desvíos:** ver arriba.
 
 ---
 
