@@ -346,10 +346,23 @@ Storage 100% local, sin backend. No requiere endpoint nuevo. **Alcance ampliado*
 - **Deps**: `image_picker 1.2.2`, `file_picker 11.0.2` (API estática `FilePicker.pickFiles`, ya no `.platform`), `photo_view 0.15.0`, `pdfx 2.9.2` (elegido sobre Syncfusion por licencia). `pdfx` re-exporta `photo_view`.
 - **`HairlineHeader` ganó `countLabel`** (string libre "2/4") sin romper el `count` int existente.
 
-### Pendiente
+### Iteración de UX ya aplicada (commit `d3c4f7e`)
 
-- **Verificación en device físico.** Se cerró con `flutter analyze` limpio + `flutter test` 67/67, pero **no se levantó en hardware**: falta validar en el Motorola el flujo real cámara/galería/file-picker → persistencia → visor PDF/imagen → reemplazar/eliminar → 2º vehículo, y el render exacto de las cards. (El usuario confirmó en device que el flujo de subida funciona; falta la pasada completa de validación visual.)
-- **Detalles menores de UX** señalados por el usuario, a refinar en una pasada futura.
+Primera ronda de feedback del usuario en device, ya resuelta:
+
+1. **Contraste de la leyenda.** "Los documentos se almacenan en este dispositivo…" estaba en `paperFaint` (casi el fondo, invisible). → `paperDim` + tamaño 12.
+2. **Botón "+ Agregar vehículo" mal ubicado.** Colgaba del área Personal y se leía como parte de esa sección. → Ahora hay un encabezado de grupo **"Vehículos"** propio (con contador de autos) y el botón vive dentro de ese grupo, separado de Personal.
+3. **Separación de bloques.** Personal y cada vehículo eran filas full-bleed continuas. → Cada bloque es ahora una **card NOIR** (`inkSoft` + borde hairline + esquinas redondeadas); cada vehículo es su propia card con header (ícono + alias/patente + contador `x/4` + menú), divisor, y sus 4 slots con divisores internos.
+
+### Pendiente de diseño / UX (no bloqueante)
+
+- **Verificación visual en device físico.** Se cerró con `flutter analyze` limpio + `flutter test` 67/67, y el usuario **confirmó en device que el flujo de subida funciona** (cámara/galería/archivo), pero **falta la pasada visual completa** en el Motorola: render exacto de las cards, visor PDF (`pdfx`) e imagen (`photo_view`) full-screen, reemplazar/eliminar, y el caso de 2+ vehículos.
+- **"Detalles menores" señalados por el usuario** (sin enumerar aún — pedir la lista al retomar). Candidatos de pulido detectados al escribir la pantalla (`documents_screen.dart`), a confirmar:
+  - **Etiqueta `RECOMENDADA`** del `_StatusTag` usa `paperFaint` — mismo riesgo de bajo contraste que la leyenda recién corregida; quizás subir a `paperDim` o repensar el tratamiento de la etiqueta legal (¿pill en vez de texto suelto?).
+  - **Affordance del slot vacío vs. cargado:** hoy es un `+` mango (vacío) vs. chevron (cargado). Evaluar si comunica bien "tocá para cargar".
+  - **Jerarquía tipográfica dentro de la card** (título Playfair 19 + sub mono + estado) — revisar densidad/espaciados contra el handoff.
+  - **Bloque "¿Qué tenés que llevar para circular?"**: hoy es un toggle colapsable artesanal; ver si el diseño quiere algo más prominente (es el contenido de valor del feature).
+  - **Estado vacío de "Vehículos"** (sin autos): hoy es una línea de texto simple; podría merecer un empty-state más cuidado con CTA.
 
 **Fecha:** 2026-05-30 · **Commits:** `4710bf3` (deps) · `d3999a8` (schema drift v2 + HairlineHeader.countLabel) · `77804d2` (dominio/repo/controllers) · `4fbbf50` (pantalla/visor/selector + router + Info.plist) · `2335dd9` (tests) · `2dbde42` (roadmap) · `d3c4f7e` (UX: cards Personal/Vehículos + contraste). **Desvíos:** ver arriba.
 
