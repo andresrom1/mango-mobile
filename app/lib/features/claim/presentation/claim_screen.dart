@@ -285,12 +285,19 @@ class _Hero extends StatelessWidget {
 /// Fila prominente para el 911 — siempre visible, copy con sentido de urgencia.
 /// Banda urgente para llamar al 911.
 ///
-/// Fondo `bad` sólido, texto blanco display grande, ícono SOS con pulse,
-/// pill "911 →" en blanco. La idea es que se lea como "alarma" y no como
-/// "una fila más del listado". Stateful porque necesita el `AnimationController`
-/// del pulse.
+/// Fondo rojo emergencia sólido, texto blanco display grande, ícono SOS con
+/// pulse, pill "911 →" en blanco. La idea es que se lea como "alarma" y no
+/// como "una fila más del listado". Stateful porque necesita el
+/// `AnimationController` del pulse.
+///
+/// Usa un rojo dedicado y NO el token `bad` (salmón) — `bad` está pensado
+/// para errores soft (snackbars de validación) y no comunica suficiente
+/// urgencia para una emergencia real.
 class _Call911Row extends StatefulWidget {
   const _Call911Row({required this.onTap});
+
+  /// Rojo de emergencia — más saturado y oscuro que `bad`.
+  static const Color emergencyRed = Color(0xFFD92020);
 
   final Future<void> Function() onTap;
 
@@ -319,11 +326,10 @@ class _Call911RowState extends State<_Call911Row>
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 22),
       child: Material(
-        color: c.bad,
+        color: _Call911Row.emergencyRed,
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -363,9 +369,9 @@ class _Call911RowState extends State<_Call911Row>
                           color: Colors.white,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(
+                        child: const Icon(
                           Icons.sos_rounded,
-                          color: c.bad,
+                          color: _Call911Row.emergencyRed,
                           size: 22,
                         ),
                       ),
@@ -414,18 +420,22 @@ class _Call911RowState extends State<_Call911Row>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
+                      const Text(
                         '911',
                         style: TextStyle(
                           fontFamily: MangoFonts.ui,
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.4,
-                          color: c.bad,
+                          color: _Call911Row.emergencyRed,
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Icon(Icons.arrow_forward_rounded, size: 14, color: c.bad),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 14,
+                        color: _Call911Row.emergencyRed,
+                      ),
                     ],
                   ),
                 ),
