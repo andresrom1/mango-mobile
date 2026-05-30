@@ -11,12 +11,16 @@ class HairlineHeader extends StatelessWidget {
     this.overline,
     required this.label,
     this.count,
+    this.countLabel,
     this.action,
   });
 
   final String? overline;
   final String label;
   final int? count;
+
+  /// Contador con formato libre (p. ej. "2/4"). Tiene prioridad sobre [count].
+  final String? countLabel;
   final Widget? action;
 
   @override
@@ -53,10 +57,10 @@ class HairlineHeader extends StatelessWidget {
               letterSpacing: 2.2,
             ),
           ),
-          if (count != null) ...[
+          if (countLabel != null || count != null) ...[
             const SizedBox(width: 8),
             Text(
-              '· ${count!.toString().padLeft(2, '0')}',
+              '· ${countLabel ?? count!.toString().padLeft(2, '0')}',
               style: TextStyle(
                 fontFamily: MangoFonts.mono,
                 fontSize: 10,
