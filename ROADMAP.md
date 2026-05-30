@@ -19,7 +19,7 @@
 | 3 | Home (stack de pólizas) | ✅ |
 | 4 | Alertas Meteorológicas ⭐ | ✅ — E2E verificado en device · pendiente pulido de diseño (ver nota) |
 | 5 | Documentación Digital | ✅ — local-only |
-| 6 | Tuve un Siniestro | ⬜ — backend listo |
+| 6 | Tuve un Siniestro | ✅ — pendiente verificación en device |
 | 7 | Necesito Ayuda | ⬜ — backend listo |
 | 8 | Recordatorios | ⬜ — local-only |
 | 9 | Cuenta Compartida | ⬜ — backend listo |
@@ -368,25 +368,49 @@ Primera ronda de feedback del usuario en device, ya resuelta:
 
 ---
 
-## Fase 6 — Tuve un Siniestro  ⬜
+## Fase 6 — Tuve un Siniestro  ✅
 
-Botón global, no contextual a póliza. Solo Flutter — backend ya resuelto.
+Botón global del bottom nav, no contextual a póliza. Solo Flutter — backend cerrado en Fase 2. Pendiente la verificación visual en device (no bloqueante).
 
 ### Backend — ✅ (Fase 2)
 
 - [x] `POST /siniestro` con resolución PAS (titular → fallback shared_risk de mayor `sum_asegurada`) + rate-limit `5,1`. Respuesta `{pas: {name, phone}, notified_at}`.
 - [ ] Pendiente: dispatch real de WhatsApp al PAS (hoy es TODO comentado).
 
-### Flutter — ⬜
+### Flutter — ✅
 
-- [ ] `ClaimScreen` con Estado A: lista numerada de instrucciones + CTA "Llamar al 911" + CTA "Llamar a {nombre PAS}" (`url_launcher` con `tel:`).
-- [ ] Slider de confirmación (`flutter_slidable` o custom): gesto físico intencional, no botón.
-- [ ] Al completar slider: `POST /siniestro` → guardar `siniestro_reported_at` en `shared_preferences`.
-- [ ] Estado B: header "Tranquilo, ya le avisamos a {nombre PAS}", instrucciones siguen visibles, slider desaparece.
-- [ ] Lock 48hs en `shared_preferences`; al expirar vuelve a Estado A automáticamente.
-- [ ] Resolver `nombre PAS` desde el cache de `/polizas` (no llamada extra).
+- [x] `ClaimReport` (entidad única con `fromJson`/`toJson`, sin DTO) + `ClaimApi` sobre el `dioProvider` existente.
+- [x] `ClaimLockStore` en `shared_preferences` scopeado por email (mismo patrón que `documents`), con expiración automática a las 48hs — al leer y detectar `now - notifiedAt >= 48h`, borra el lock y devuelve null.
+- [x] `ClaimController` Riverpod con estado sellado (`ClaimInitial`/`ClaimSubmitting`/`ClaimNotified`/`ClaimNoPas`). Resuelve el PAS desde `homeController.bundle.pas` (sin llamada extra a `/polizas`). `refresh()` re-evalúa el lock al resume de la app.
+- [x] `ConfirmSwipe` widget custom (sin deps nuevas): threshold 0.85, snap-back animado si soltás antes, fill color por arrastre, spinner durante submitting, retorno a 0 si el padre sale de submitting (error de API).
+- [x] `ClaimScreen` con dos estados visuales:
+  - **Estado A:** hero editorial ("Respirá. Estamos para ayudarte."), fila urgente del 911 con copy específico ("¿Hay alguien herido? Llamá al 911 ahora"), lista numerada de los 5 pasos del spec v2 §4.2 (texto literal del spec), `ConfirmSwipe` "Deslizá para avisarle a {nombre}" + CTA outline "Llamar a {nombre}".
+  - **Estado B:** hero "Tranquilo. {Nombre} ya sabe.", fila 911 sigue visible (decisión del usuario), lista de pasos sigue visible, slider desaparece, CTA filled "Llamar a {nombre}" desde el lock cacheado.
+  - **Fallback sin PAS:** hero "Respirá.", fila 911, pasos, copy de marca "Todavía no tenés un Productor asignado. Si es urgente y hay heridos, llamá al 911." — sin slider.
+- [x] CTAs `tel:911` y `tel:` al PAS via `url_launcher` (ya en el proyecto). Llamada nunca automática — siempre CTA explícita (spec v2 §4.2).
+- [x] Router: `/siniestro` apunta a `ClaimScreen` (eliminado el `PhasePlaceholder`).
+- [x] 11 tests verdes: 7 lock store (round-trip, vigencia 47:59hs, expiración 48hs exactas, scope por email, clear, email vacío no-op) + 1 ConfirmSwipe standalone + 3 smoke ClaimScreen (Estado A con swipe + CTA, B sin swipe, sin PAS). Suite total 78/78. `flutter analyze` limpio.
 
-**Fecha:** — · **Commits:** — · **Desvíos:** —
+### Decisiones / desvíos clave
+
+- **Fila 911 siempre visible** (Estado A y B) — el usuario lo eligió: un siniestro grave puede escalar en cualquier momento. El spec dejaba ambigua la pertinencia ("visible si se considera pertinente por diseño").
+- **Copy de la fila 911 reescrito** ("¿Hay alguien herido? Llamá al 911 ahora") en lugar del header "Primero · si es grave" del prototipo. Decisión del usuario por sentido de urgencia.
+- **Slider implementado como `ConfirmSwipe` propio**, no `flutter_slidable` (que es para filas de lista, no para confirmar acciones). Sin deps nuevas: `url_launcher`/`dio`/`shared_preferences` ya estaban.
+- **Lock 48hs cachea `pas_name`/`pas_phone`** además de `notified_at`, para que Estado B siga renderizando aunque la app abra sin red y el cache de Home no esté disponible.
+- **"Documentar el siniestro"** del prototipo queda explícitamente fuera de scope (spec §7 lo marca como Fase 2 del feature).
+- **"Avisá a tus contactos"** del prototipo (que linkea a Necesito Ayuda) **no se agregó** en esta fase — Fase 7 todavía está como `PhasePlaceholder`. Se va a sumar cuando Fase 7 quede lista, para no exponer un CTA que vaya a un placeholder.
+- **Refactor mid-task: switch expression → if-chain.** Inicialmente la zona de acción usaba `switch (state) { ClaimInitial(:final pas) => Padding(...) }` como expression dentro del `children` del ListView. En tests se observó que el case `ClaimInitial` no materializaba sus widgets (el case ClaimNotified/ClaimNoPas sí). Se refactorizó a un helper `_actionsFor(...)` con `if (s is ...) return [...]`, que también dejó el código más legible. **Causa raíz real (descubierta después):** los widgets nunca eran "no construidos" — vivían al final del ListView lazy y caían fuera del viewport del test (`skipOffstage:false` no traversa Slivers lazy). Para encontrarlos hay que `scrollUntilVisible` primero. El refactor a if-chain igual quedó porque es más claro.
+
+### Pendiente (no bloqueante)
+
+- **Verificación visual en device físico.** El usuario confirmó el plan y el flujo está testeado en widget tests, pero falta la pasada visual en el Motorola Edge 50: render del swipe (tracking del thumb, snap-back, spinner durante POST real), llamadas `tel:` reales, el lock de 48hs (forzar `notified_at` a -47hs y verificar que ese estado se mantiene, y a -48hs que vuelve a Estado A).
+- **Detalles de UX a iterar después de probar en device** (candidatos detectados al escribir la pantalla):
+  - El hero del Estado B usa el primer nombre del PAS en itálicas mango; revisar contraste vs paper en pantalla real.
+  - El fill de fondo del swipe es `mango.withValues(alpha: 0.18)`; ver si quema o queda muy sutil.
+  - El threshold 0.85 puede sentirse exigente; ajustar si el usuario lo encuentra duro de completar (no quiero bajarlo más por el riesgo de gesto accidental).
+- **Cuando se complete Fase 7**, evaluar si sumar una fila tipo "Avisá a tus contactos" en `ClaimScreen` (entre la fila 911 y los pasos) que dispare el flow de Necesito Ayuda.
+
+**Fecha:** 2026-05-30 · **Commits:** `45e4420` (modelo + API + lock store) · `fe60e1a` (controller + state) · `17dbc44` (screen + ConfirmSwipe) · `0ab353d` (router) · `eef7295` (tests). **Desvíos:** ver arriba.
 
 ---
 
