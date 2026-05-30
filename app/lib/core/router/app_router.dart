@@ -9,7 +9,7 @@ import '../../features/auth/presentation/link_dni_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
-import '../../features/dev/phase_placeholder.dart';
+import '../../features/claim/presentation/claim_screen.dart';
 import '../../features/dev/style_gallery.dart';
 import '../../features/documents/presentation/documents_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
@@ -87,7 +87,7 @@ GoRouter router(Ref ref) {
             routes: [
               GoRoute(
                 path: '/siniestro',
-                builder: (_, _) => const PhasePlaceholder(title: 'Siniestro', phase: 'Fase 4.2'),
+                builder: (_, _) => const ClaimScreen(),
               ),
             ],
           ),
