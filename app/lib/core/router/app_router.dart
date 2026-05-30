@@ -11,6 +11,7 @@ import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/dev/phase_placeholder.dart';
 import '../../features/dev/style_gallery.dart';
+import '../../features/documents/presentation/documents_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/weather/presentation/alertas_config_screen.dart';
 import '../../features/weather/presentation/alertas_screen.dart';
@@ -78,7 +79,7 @@ GoRouter router(Ref ref) {
             routes: [
               GoRoute(
                 path: '/documentos',
-                builder: (_, _) => const PhasePlaceholder(title: 'Documentos', phase: 'Fase 4.1'),
+                builder: (_, _) => const DocumentsScreen(),
               ),
             ],
           ),
