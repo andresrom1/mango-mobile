@@ -43,6 +43,37 @@ class _AlertasScreenState extends ConsumerState<AlertasScreen>
     }
   }
 
+  Future<void> _confirmClear() async {
+    final c = context.colors;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: c.inkSoft,
+        title: Text(
+          'Limpiar historial',
+          style: TextStyle(fontFamily: MangoFonts.ui, color: c.paper),
+        ),
+        content: Text(
+          'Se van a borrar todos los avisos recibidos. Esto no afecta avisos futuros.',
+          style: TextStyle(fontFamily: MangoFonts.ui, fontSize: 13, color: c.paperDim),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Cancelar', style: TextStyle(color: c.paperDim)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('Limpiar', style: TextStyle(color: c.bad)),
+          ),
+        ],
+      ),
+    );
+    if (ok ?? false) {
+      await ref.read(acpHistoryControllerProvider.notifier).clear();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -76,7 +107,29 @@ class _AlertasScreenState extends ConsumerState<AlertasScreen>
             data: (entries) => entries.isEmpty
                 ? const _EmptyState()
                 : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: _confirmClear,
+                          icon: Icon(Icons.delete_outline, size: 16, color: c.paperDim),
+                          label: Text(
+                            'Limpiar',
+                            style: TextStyle(
+                              fontFamily: MangoFonts.ui,
+                              fontSize: 13,
+                              color: c.paperDim,
+                            ),
+                          ),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
                       for (final e in entries) _AvisoCard(entry: e),
                     ],
                   ),
@@ -191,7 +244,8 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-/// Card de un aviso del historial.
+/// Card definitiva de un aviso del historial. Acento de color por severidad a
+/// la izquierda, chip de severidad, evento, zona (mono) e instrucción.
 class _AvisoCard extends StatelessWidget {
   const _AvisoCard({required this.entry});
 
@@ -202,67 +256,103 @@ class _AvisoCard extends StatelessWidget {
     final c = context.colors;
     final acp = entry.acp;
     final vencido = acp.isExpired();
+    final accent = _color(c, acp.severity);
+    final tituloColor = vencido ? c.paperDim : c.paper;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: c.inkSoft,
         border: Border.all(color: c.hairline),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 5),
-                child: Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(color: _color(c, acp.severity), shape: BoxShape.circle),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Acento vertical de severidad.
+            Container(width: 4, color: vencido ? c.hairline : accent),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        _SeverityChip(severity: acp.severity, color: accent, muted: vencido),
+                        const Spacer(),
+                        Text(
+                          _relativo(entry.firedAt),
+                          style: TextStyle(fontFamily: MangoFonts.mono, fontSize: 10, color: c.paperFaint),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    // Evento del SMN (incluye el nivel, p. ej. "... - AVISO NARANJA").
+                    Text(
+                      acp.event,
+                      style: TextStyle(
+                        fontFamily: MangoFonts.ui,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                        color: tituloColor,
+                      ),
+                    ),
+                    if (acp.areaDescOrdered.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        acp.areaDescOrdered,
+                        style: TextStyle(
+                          fontFamily: MangoFonts.mono,
+                          fontSize: 11,
+                          letterSpacing: 0.2,
+                          color: c.paperDim,
+                        ),
+                      ),
+                    ],
+                    // Instrucción solo si el SMN la trae (no el placeholder "---").
+                    if (acp.hasInstruction) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        acp.instructionText,
+                        style: TextStyle(
+                          fontFamily: MangoFonts.ui,
+                          fontSize: 13,
+                          height: 1.5,
+                          color: vencido ? c.paperFaint : c.paperDim,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    // Vigencia real del aviso (cap:expires).
+                    Row(
+                      children: [
+                        Icon(
+                          vencido ? Icons.history_toggle_off : Icons.schedule,
+                          size: 13,
+                          color: c.paperFaint,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _vigencia(acp.expiresAt, vencido),
+                          style: TextStyle(
+                            fontFamily: MangoFonts.mono,
+                            fontSize: 10,
+                            letterSpacing: 0.2,
+                            color: c.paperFaint,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  acp.event,
-                  style: TextStyle(
-                    fontFamily: MangoFonts.ui,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: c.paper,
-                  ),
-                ),
-              ),
-              if (vencido) ...[
-                const SizedBox(width: 8),
-                _Badge(label: 'Vencido', color: c.paperFaint),
-              ],
-            ],
-          ),
-          if (acp.areaDesc.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              acp.areaDesc,
-              style: TextStyle(fontFamily: MangoFonts.ui, fontSize: 12, color: c.paperDim),
             ),
           ],
-          if (acp.instruction.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              acp.instruction,
-              style: TextStyle(fontFamily: MangoFonts.ui, fontSize: 13, height: 1.45, color: c.paper),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Text(
-            _relativo(entry.firedAt),
-            style: TextStyle(fontFamily: MangoFonts.mono, fontSize: 11, color: c.paperFaint),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -274,7 +364,7 @@ class _AvisoCard extends StatelessWidget {
         AcpSeverity.minor => c.paperDim,
       };
 
-  /// Tiempo relativo simple en español rioplatense.
+  /// Tiempo relativo simple en español rioplatense (cuándo se recibió).
   String _relativo(DateTime t) {
     final d = DateTime.now().difference(t);
     if (d.inMinutes < 1) return 'Recién';
@@ -283,26 +373,57 @@ class _AvisoCard extends StatelessWidget {
     if (d.inDays == 1) return 'Ayer';
     return 'Hace ${d.inDays} días';
   }
+
+  /// Vigencia a partir del `cap:expires` real del SMN.
+  String _vigencia(DateTime expires, bool vencido) {
+    final l = expires.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final hora = '${two(l.hour)}:${two(l.minute)}';
+    return vencido
+        ? 'Venció ${two(l.day)}/${two(l.month)} $hora'
+        : 'Vigente hasta las $hora';
+  }
 }
 
-class _Badge extends StatelessWidget {
-  const _Badge({required this.label, required this.color});
+/// Chip de severidad: relleno tenue + texto en el color de la severidad.
+class _SeverityChip extends StatelessWidget {
+  const _SeverityChip({
+    required this.severity,
+    required this.color,
+    required this.muted,
+  });
 
-  final String label;
+  final AcpSeverity severity;
   final Color color;
+  final bool muted;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final base = muted ? c.paperFaint : color;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
-        border: Border.all(color: color),
+        color: base.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        label,
-        style: TextStyle(fontFamily: MangoFonts.mono, fontSize: 10, color: color),
+        _label.toUpperCase(),
+        style: TextStyle(
+          fontFamily: MangoFonts.mono,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.6,
+          color: base,
+        ),
       ),
     );
   }
+
+  String get _label => switch (severity) {
+        AcpSeverity.extreme => 'Extrema',
+        AcpSeverity.severe => 'Severa',
+        AcpSeverity.moderate => 'Moderada',
+        AcpSeverity.minor => 'Menor',
+      };
 }

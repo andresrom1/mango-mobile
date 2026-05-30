@@ -89,6 +89,34 @@ class AcpPayload {
   bool isExpired([DateTime? now]) =>
       expiresAt.isBefore(now ?? DateTime.now());
 
+  /// El SMN suele mandar `instruction` (y `description`) como `"---"` cuando no
+  /// hay texto. Devuelve la instrucción real o `''` si es un placeholder vacío.
+  /// No inventamos contenido: si el aviso no trae instrucción, no se muestra.
+  String get instructionText {
+    final t = instruction.trim();
+    return RegExp(r'^[-\s]*$').hasMatch(t) ? '' : t;
+  }
+
+  /// True si hay una instrucción real para mostrar.
+  bool get hasInstruction => instructionText.isNotEmpty;
+
+  /// El `area_desc` del SMN viene como "PROVINCIA: DEPTO1 - DEPTO2.".
+  /// Lo mostramos invertido, de lo más específico a lo más general:
+  /// "DEPTO1 - DEPTO2, PROVINCIA". Si no tiene el separador ":", se devuelve
+  /// tal cual (sin el punto final). No inventa datos: si el SMN no trae
+  /// localidad, no se agrega.
+  String get areaDescOrdered {
+    final raw = areaDesc.trim().replaceAll(RegExp(r'\.\s*$'), '');
+    if (raw.isEmpty) return raw;
+    final idx = raw.indexOf(':');
+    if (idx < 0) return raw;
+    final provincia = raw.substring(0, idx).trim();
+    final resto = raw.substring(idx + 1).trim();
+    if (resto.isEmpty) return provincia;
+    if (provincia.isEmpty) return resto;
+    return '$resto, $provincia';
+  }
+
   /// Construye desde el mapa de datos del push FCM (todos los values son strings).
   ///
   /// Lanza [FormatException] si falta un campo obligatorio o el polígono no es

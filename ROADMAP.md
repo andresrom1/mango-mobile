@@ -17,7 +17,7 @@
 | 1 | Auth (OAuth real + claim DNI) | ✅ |
 | 2 | Mock endpoints workflow-assistant | ✅ |
 | 3 | Home (stack de pólizas) | ✅ |
-| 4 | Alertas Meteorológicas ⭐ | 🚧 — código completo, falta E2E en device |
+| 4 | Alertas Meteorológicas ⭐ | ✅ — E2E verificado en device · pendiente pulido de diseño (ver nota) |
 | 5 | Documentación Digital | ⬜ — local-only |
 | 6 | Tuve un Siniestro | ⬜ — backend listo |
 | 7 | Necesito Ayuda | ⬜ — backend listo |
@@ -257,9 +257,9 @@ Home real consumiendo `/polizas` con cache offline. Solo Flutter — backend cer
 
 ---
 
-## Fase 4 — Alertas Meteorológicas ⭐  🚧
+## Fase 4 — Alertas Meteorológicas ⭐  ✅
 
-Único feature 100% real desde el día 1. **El GPS no sale del dispositivo** (constraint no-negociable). Todo el código (backend + Flutter) está escrito y testeado; falta la verificación end-to-end en device físico, que requiere `flutterfire configure` real (el `firebase_options.dart` bundleado sigue siendo placeholder).
+Único feature 100% real desde el día 1. **El GPS no sale del dispositivo** (constraint no-negociable). Backend + Flutter completos y **verificados end-to-end en device físico** (Motorola Edge 50, estando en Villa Carlos Paz: `carlos-paz` dispara notificación + card; `villa-maria` se descarta silenciosamente). Queda como pendiente un **pulido de diseño** de la card/pantalla de detalle (no bloqueante — ver "Pendiente de diseño").
 
 ### Backend (workflow-assistant) — ✅
 
@@ -270,7 +270,7 @@ Home real consumiendo `/polizas` con cache offline. Solo Flutter — backend cer
 - [x] Comando `smn:test-push {ciudad} {--severity}` con polígonos hardcodeados de Carlos Paz / Villa María para testing manual. **Smoke test FCM verde** (credenciales del service account confirmadas).
 - [x] Comando `smn:poll-acp` orquestador: fetch → parse → filtro severidad (Severe+Extreme) → dedup → publish → cleanup (>7 días). Cadencia estacional self-check (Oct-Mar 12 min / Abr-Sep 30 min). 5 tests Pest (publish, dedup, filtro, cleanup, skip de tick). PHPStan 0 errores.
 
-### Flutter (app/) — 🚧
+### Flutter (app/) — ✅
 
 - [x] Deps: `firebase_messaging`, `geolocator`, `flutter_local_notifications`, `permission_handler`, `shared_preferences` (versiones resueltas contra `firebase_core ^3.8`).
 - [x] `WeatherMessaging.init`: suscripción al topic `acp-ar` + handlers de foreground y **background isolate** (top-level `vm:entry-point`, re-init de Firebase).
@@ -278,8 +278,11 @@ Home real consumiendo `/polizas` con cache offline. Solo Flutter — backend cer
 - [x] `AcpPayload` (entidad única, `fromFcmData` parsea el data message FCM plano) + `AcpDedupStore` en `shared_preferences` con TTL = `expires_at` + **tests de dedup**.
 - [x] `AcpMessageProcessor`: pipeline completo (parse → vencido → severidad → dedup → GPS → point-in-polygon → notificar). El dedup se marca recién al notificar para permitir reintento. 8 tests cubren todos los caminos.
 - [x] Lectura GPS one-shot con `geolocator` (timeout corto + fallback last-known); devuelve null sin permiso. `AcpLocalNotifier` con canal Android + notificación local.
-- [x] Pantalla Alertas: 4 switches de severidad (default Severe+Extreme), banner de limitación iOS, footer CC BY 4.0. `WeatherPrefsController` (Riverpod) persiste en `shared_preferences` — mismo store que lee el isolate de background.
-- [ ] **Verificación end-to-end en device físico (Motorola Edge 50)** — pendiente: requiere `flutterfire configure` real + `smn:test-push carlos-paz` con el device dentro/fuera del polígono.
+- [x] **Permiso de ubicación en background** (`ACCESS_BACKGROUND_LOCATION`) + `WeatherPermissionController` (permission_handler) con flujo escalonado foreground→always. Se pide al activar una severidad; CTA a Ajustes si está bloqueado/parcial.
+- [x] **Historial local de avisos** (`AcpHistoryStore` en `shared_preferences`, sin Riverpod para el isolate de background) + `AcpHistoryController` que relee cross-isolate y se refresca al instante en foreground (`acpProcessedNotifier`). `AcpPayload` gana `toJson`/`fromJson`.
+- [x] **Reorganización de navegación:** config de severidades/permisos movida a **Perfil → Configuración → Alertas** (`AlertasConfigScreen`); la pestaña **Alertas** muestra el **historial de avisos** recibidos + CTA de permisos + estado vacío + botón "Limpiar".
+- [x] **Notificación y card de producción** (sin datos de prueba): card con acento por severidad, evento, zona, **vigencia real** (`cap:expires`) e instrucción solo si existe. `area_desc` se muestra invertido (`DEPARTAMENTO, PROVINCIA`) vía `areaDescOrdered`; `instruction == "---"` se trata como vacío. Notificación con `BigTextStyle`, color por severidad y **tap → abre la pestaña Alertas**.
+- [x] **Verificación end-to-end en device físico (Motorola Edge 50, Android 16)** — `carlos-paz` (device dentro) dispara notificación + card; `villa-maria` (fuera) se descarta. Firebase Android ya estaba configurado de verdad (proyecto `mango-broker`); no hizo falta re-`flutterfire configure`. Fix de build: `core library desugaring` habilitado para `flutter_local_notifications`.
 
 ### Decisiones / desvíos clave
 
@@ -291,11 +294,26 @@ Home real consumiendo `/polizas` con cache offline. Solo Flutter — backend cer
 - **El GPS nunca sale del device**: `getDeviceLocation()` solo se usa localmente para el point-in-polygon; nada se envía al backend, que solo hace fan-out al topic.
 - **Stores sin Riverpod** (`AcpDedupStore`, `WeatherPrefsStore`): el isolate de background de FCM arranca limpio y no tiene el `ProviderContainer`, así que ambos abren su propia instancia de `SharedPreferences`.
 
-### Pendientes / deuda
+### Pendiente de diseño (no bloqueante — fase de diseño dedicada)
 
-- **Verificación E2E en device** (gate de cierre): correr la app en el Motorola Edge 50 con Firebase configurado de verdad y disparar `smn:test-push carlos-paz` (device dentro → notifica) y `villa-maria` (device fuera → descarta silencioso).
+La card/pantalla actual es **funcionalmente correcta y consistente con los tokens**, pero **no matchea** el handoff de Claude Design (`docs/mango-mobile/project/src/mango-screens.jsx` → `ScreenAlerta`). Al revisar el diseño se detectaron dos problemas que lo hacen un trabajo de diseño, no de estilo:
+
+1. **Estructura distinta:** el diseño es una **vista de detalle de UN aviso** (hero Playfair + countdown + mapa del polígono con tu posición + grilla de detalle); lo implementado es un **historial de cards**.
+2. **El diseño asume datos que el SMN NO entrega:** `windowMinutes` (countdown "granizo en X min" — el ACP no trae onset/tiempo-al-impacto, solo `expires`) y un título corto y limpio ("Granizo" vs. el string largo real `"TORMENTAS FUERTES... - AVISO NARANJA"`). Implementarlo tal cual obligaría a **inventar datos** (prohibido — constraints 5 y 6 de CLAUDE.md).
+
+**Consigna para la fase de diseño:** entregarle a Claude (Design) **exactamente los campos que provee el SMN** y pedirle que **recalcule el estilo a partir de esos datos reales**, no al revés. Campos reales disponibles (ver `CapFeedParser`):
+`id, msg_type, event (incluye nivel "AVISO NARANJA"), severity, expires_at, area_desc ("PROVINCIA: DEPARTAMENTO(S)", sin localidad), polygon, instruction (suele venir "---" = vacío)`.
+Decidir además: historial vs detalle (o ambos), y si se dibuja el polígono on-device — esto último depende de la decisión de arquitectura pendiente (abajo).
+
+### Decisión de arquitectura pendiente (destraba el diseño)
+
+- **Entrega de avisos: push silencioso + background location (actual) vs. topic por celda geográfica + push visible.** El background location tiene fricción (viaje a Ajustes obligado en Android 11+) y riesgo de revisión en Play Store; el enfoque de celda (spec §4.4 "mitigación futura") manda push **visible** confiable sin background location, a costo de precisión (celda en vez de polígono exacto) y un ablandamiento de privacidad (el device revela su celda gruesa, no el GPS). **Sin resolver.** Afecta directamente si la pantalla de detalle dibuja un polígono.
+
+### Otra deuda
+
 - **Observabilidad del queue/scheduler**: confirmar que el cron de Laravel y el scheduler estén corriendo en el entorno de deploy (hoy probado solo en local).
 - El `msgType` `Cancel` hoy se trata igual que un `Alert` en el cliente (se notifica). UX futura podría diferenciarlo ("aviso cancelado").
+- El `event` del SMN viene EN MAYÚSCULAS y largo; se muestra tal cual (dato real). Normalizar a sentence-case es decisión de la fase de diseño.
 
 **Fecha:** 2026-05-29 (código) · **Commits (workflow-assistant):** `75dcb6e` (migración + modelo) · `f178575` (CapFeedParser + SmnAcpFetcher + fixtures) · `58c62ae` (FcmTopicPublisher + smn:test-push) · `9aecf6a` (smn:poll-acp + scheduling). **Commits (mango-mobile):** `a37179d` (deps + dominio ACP + point-in-polygon) · `5ed7a3a` (pipeline on-device + stores) · `54a8807` (FCM/geolocator/notificación) · `502f99a` (pantalla Alertas). **Desvíos:** ver arriba.
 

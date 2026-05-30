@@ -19,7 +19,9 @@ import '../../shared/widgets/mango_scaffold.dart';
 
 part 'app_router.g.dart';
 
-final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
+/// Key del navigator raíz. Público para poder navegar desde fuera del árbol de
+/// widgets (p. ej. al tocar la notificación local de un aviso meteo).
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Tabs del bottom nav (orden = orden de branches). Spec §3.
 const List<MangoNavItem> _navItems = [
@@ -42,7 +44,7 @@ GoRouter router(Ref ref) {
   ref.onDispose(notifier.dispose);
 
   return GoRouter(
-    navigatorKey: _rootNavigatorKey,
+    navigatorKey: rootNavigatorKey,
     initialLocation: '/splash',
     refreshListenable: notifier,
     redirect: (context, state) {
@@ -114,7 +116,7 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: '/style-gallery',
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (_, _) => const StyleGalleryScreen(),
       ),
     ],

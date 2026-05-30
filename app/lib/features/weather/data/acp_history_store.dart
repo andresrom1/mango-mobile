@@ -59,6 +59,11 @@ class AcpHistoryStore {
         .toList();
   }
 
+  /// Borra todo el historial local de avisos.
+  Future<void> clear() async {
+    await _prefs.remove(_key);
+  }
+
   List<Map<String, dynamic>> _loadRaw() {
     final raw = _prefs.getString(_key);
     if (raw == null || raw.isEmpty) return [];

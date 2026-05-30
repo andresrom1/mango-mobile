@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../data/acp_history_store.dart';
+import 'weather_messaging.dart';
 
 part 'acp_history_controller.g.dart';
 
@@ -13,6 +14,11 @@ part 'acp_history_controller.g.dart';
 class AcpHistoryController extends _$AcpHistoryController {
   @override
   Future<List<AcpHistoryEntry>> build() async {
+    // Refrescar al instante cuando un aviso dispara en foreground.
+    void onProcessed() => ref.invalidateSelf();
+    acpProcessedNotifier.addListener(onProcessed);
+    ref.onDispose(() => acpProcessedNotifier.removeListener(onProcessed));
+
     final store = await AcpHistoryStore.openFresh();
     return store.all();
   }
@@ -24,5 +30,12 @@ class AcpHistoryController extends _$AcpHistoryController {
       final store = await AcpHistoryStore.openFresh();
       return store.all();
     });
+  }
+
+  /// Borra todo el historial local y deja la lista vacía.
+  Future<void> clear() async {
+    final store = await AcpHistoryStore.openFresh();
+    await store.clear();
+    state = const AsyncData([]);
   }
 }

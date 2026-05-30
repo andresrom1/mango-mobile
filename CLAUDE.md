@@ -145,6 +145,8 @@ These come from the spec and must never be violated:
 2. **Zero invented data.** The app never infers dates, locations, or coverage details. If the client didn't enter it, it doesn't exist.
 3. **No backend sync for documents.** Document slots are local-only. The client is solely responsible for keeping them current.
 4. **GPS stays on device.** For feature 4.4, the point-in-polygon decision is made on-device. For feature 4.3 (emergency), the GPS is shared only to emergency contacts, never stored server-side beyond token invalidation.
+5. **Prohibido inventar campos/datos que la API real no provee.** Ni en UI, ni en push, ni en modelos, ni en mocks. Antes de mostrar un campo, verificá que la fuente real (SMN, pas-web, etc.) efectivamente lo entrega. Ejemplo concreto del error a no repetir: el ACP del SMN entrega solo `PROVINCIA: DEPARTAMENTO(S)` en `areaDesc` (sin localidad) y `instruction` suele venir como `"---"` (vacío) — la UI debe reflejar exactamente eso, no rellenar con una localidad o una instrucción inexistente.
+6. **Los mocks replican el shape real de la API, no datos fantasía.** Un mock existe para depurar estilo y la información que *realmente* vamos a mostrar. Debe usar los mismos campos, formatos y valores posibles que la fuente real (incluidos los campos vacíos como `instruction: "---"`). Prohibido un mock con campos o textos que producción nunca podría alimentar (p. ej. prefijos "PRUEBA", localidades inventadas).
 
 ---
 

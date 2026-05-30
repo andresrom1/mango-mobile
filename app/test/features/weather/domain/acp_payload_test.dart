@@ -68,6 +68,52 @@ void main() {
     });
   });
 
+  group('AcpPayload.areaDescOrdered', () {
+    AcpPayload withArea(String area) =>
+        AcpPayload.fromFcmData(validData()..['area_desc'] = area);
+
+    test('invierte "PROVINCIA: DEPTO." a "DEPTO, PROVINCIA"', () {
+      expect(withArea('CÓRDOBA: PUNILLA.').areaDescOrdered, 'PUNILLA, CÓRDOBA');
+    });
+
+    test('mantiene la lista de departamentos y agrega la provincia al final', () {
+      expect(
+        withArea('FORMOSA: PATINO - PILAGAS - PIRANE.').areaDescOrdered,
+        'PATINO - PILAGAS - PIRANE, FORMOSA',
+      );
+    });
+
+    test('sin separador ":" devuelve tal cual sin el punto final', () {
+      expect(withArea('ZONA INDETERMINADA.').areaDescOrdered, 'ZONA INDETERMINADA');
+    });
+
+    test('vacío devuelve vacío', () {
+      expect(withArea('').areaDescOrdered, '');
+    });
+  });
+
+  group('AcpPayload.instructionText / hasInstruction', () {
+    AcpPayload withInstruction(String i) =>
+        AcpPayload.fromFcmData(validData()..['instruction'] = i);
+
+    test('placeholder "---" del SMN se trata como vacío', () {
+      final acp = withInstruction('---');
+      expect(acp.instructionText, '');
+      expect(acp.hasInstruction, isFalse);
+    });
+
+    test('guiones y espacios sueltos también son vacío', () {
+      expect(withInstruction(' -- ').hasInstruction, isFalse);
+      expect(withInstruction('   ').hasInstruction, isFalse);
+    });
+
+    test('instrucción real se conserva', () {
+      final acp = withInstruction('Movete a cubierto.');
+      expect(acp.instructionText, 'Movete a cubierto.');
+      expect(acp.hasInstruction, isTrue);
+    });
+  });
+
   group('AcpSeverity orden', () {
     test('extreme > severe > moderate > minor por index', () {
       expect(AcpSeverity.extreme.index, greaterThan(AcpSeverity.severe.index));
