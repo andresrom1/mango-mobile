@@ -7,7 +7,7 @@ part of 'acp_history_controller.dart';
 // **************************************************************************
 
 String _$acpHistoryControllerHash() =>
-    r'6524cba9b8c02d0e486d4276903272f80196d07d';
+    r'527877374ca32466bbb48e03e25435b43034e97d';
 
 /// Expone el historial local de avisos disparados para la pestaña Alertas.
 ///
