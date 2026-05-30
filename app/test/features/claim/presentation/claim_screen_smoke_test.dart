@@ -31,26 +31,38 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    // Pump suficiente para resolver el async build, pero NO pumpAndSettle:
+    // _Call911Row tiene un AnimationController.repeat() infinito que nunca
+    // settlearía.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
   }
 
   testWidgets('Estado A: hero, 911, 5 pasos, swipe y CTA al PAS', (tester) async {
     await pumpWith(tester, const ClaimInitial(pas: pas));
 
+    // Hero + banda 911 (siempre on-screen al arrancar).
     expect(find.text('Respirá.', skipOffstage: false), findsOneWidget);
     expect(find.text('¿Hay alguien herido?', skipOffstage: false), findsOneWidget);
     expect(find.text('911', skipOffstage: false), findsOneWidget);
+    // El swipe ahora va ARRIBA, antes de los pasos.
+    expect(find.byType(ConfirmSwipe, skipOffstage: false), findsOneWidget);
+    // El primer paso de la lista.
     expect(find.text('01', skipOffstage: false), findsOneWidget);
-    expect(find.text('05', skipOffstage: false), findsOneWidget);
-    // El ConfirmSwipe vive al final del ListView (acciones); scrolleamos.
-    final swipe = find.byType(ConfirmSwipe);
+    // El último paso vive más abajo; scrolleamos para confirmar que la lista
+    // se renderiza completa.
     await tester.scrollUntilVisible(
-      swipe,
+      find.text('05'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(swipe, findsOneWidget);
-    // MangoButton uppercasea el label.
+    expect(find.text('05'), findsOneWidget);
+    // Y el botón "Llamar a Andy" al final (MangoButton uppercasea el label).
+    await tester.scrollUntilVisible(
+      find.textContaining('LLAMAR A ANDRÉS'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.textContaining('LLAMAR A ANDRÉS'), findsOneWidget);
   });
 
