@@ -30,8 +30,8 @@ void main() {
     expect(find.text('PERSONAL', skipOffstage: false), findsOneWidget);
     expect(find.text('Licencia de conducir', skipOffstage: false), findsOneWidget);
 
-    // Bloque del vehículo (alias en el header, patente real debajo).
-    expect(find.text('EL COROLLA', skipOffstage: false), findsOneWidget);
+    // Bloque del vehículo (alias como título de la card, patente real debajo).
+    expect(find.text('El Corolla', skipOffstage: false), findsOneWidget);
     expect(find.text('AE428LM', skipOffstage: false), findsOneWidget);
     expect(find.text('Tarjeta de circulación', skipOffstage: false), findsOneWidget);
 

@@ -52,7 +52,7 @@ class _Body extends ConsumerWidget {
       children: [
         // ── Hero ──────────────────────────────────────────────────
         Padding(
-          padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -84,21 +84,36 @@ class _Body extends ConsumerWidget {
         ),
 
         // ── Personal ──────────────────────────────────────────────
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 22),
-          child: HairlineHeader(
-            label: 'Personal',
-            countLabel: '${view.personalFilled}/${view.personal.length}',
-          ),
+        _GroupLabel(
+          'Personal',
+          countLabel: '${view.personalFilled}/${view.personal.length}',
         ),
-        for (final slot in view.personal) _SlotRow(slot: slot),
+        const SizedBox(height: 12),
+        _Card(child: _SlotList(slots: view.personal)),
 
-        // ── Un bloque por vehículo ────────────────────────────────
-        for (final section in view.vehicles) _VehicleBlock(section: section),
-
-        const SizedBox(height: 24),
+        // ── Vehículos ─────────────────────────────────────────────
+        const SizedBox(height: 32),
+        _GroupLabel('Vehículos', countLabel: '${view.vehicles.length}'),
+        const SizedBox(height: 12),
+        if (view.vehicles.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: Text(
+              'Todavía no agregaste ningún vehículo.',
+              style: TextStyle(
+                fontFamily: MangoFonts.ui,
+                fontSize: 13,
+                color: c.paperDim,
+              ),
+            ),
+          ),
+        for (final section in view.vehicles) ...[
+          _VehicleCard(section: section),
+          const SizedBox(height: 12),
+        ],
+        const SizedBox(height: 4),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 22),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: OutlinedButton.icon(
             onPressed: () => _showAddVehicle(context, ref),
             icon: Icon(Icons.add, size: 18, color: c.mango),
@@ -120,9 +135,130 @@ class _Body extends ConsumerWidget {
         ),
 
         // ── Bloque informativo ────────────────────────────────────
-        const SizedBox(height: 32),
+        const SizedBox(height: 40),
         const _CircularInfo(),
       ],
+    );
+  }
+}
+
+/// Etiqueta de grupo (Personal / Vehículos): hairline + label + contador.
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel(this.label, {this.countLabel});
+
+  final String label;
+  final String? countLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 22),
+      child: HairlineHeader(label: label, countLabel: countLabel),
+    );
+  }
+}
+
+/// Contenedor card NOIR de un bloque (superficie elevada + borde hairline).
+class _Card extends StatelessWidget {
+  const _Card({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: c.inkSoft,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+}
+
+/// Lista de slots dentro de una card, con divisores hairline entre filas.
+class _SlotList extends StatelessWidget {
+  const _SlotList({required this.slots});
+
+  final List<DocSlotView> slots;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final rows = <Widget>[];
+    for (var i = 0; i < slots.length; i++) {
+      if (i > 0) rows.add(Divider(height: 1, thickness: 1, color: c.hairline));
+      rows.add(_SlotRow(slot: slots[i]));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+  }
+}
+
+/// Card de un vehículo: header con patente/alias + contador + menú, divisor, y
+/// sus 4 slots.
+class _VehicleCard extends StatelessWidget {
+  const _VehicleCard({required this.section});
+
+  final VehicleSection section;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final v = section.vehicle;
+    final hasAlias = v.alias != null && v.alias!.isNotEmpty;
+
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+            child: Row(
+              children: [
+                Icon(Icons.directions_car_outlined, size: 18, color: c.paperDim),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        section.displayName,
+                        style: TextStyle(
+                          fontFamily: MangoFonts.display,
+                          fontSize: 20,
+                          letterSpacing: -0.4,
+                          color: c.paper,
+                        ),
+                      ),
+                      if (hasAlias)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: MonoLine(v.patente, size: 11, dim: true),
+                        ),
+                    ],
+                  ),
+                ),
+                Text(
+                  '${section.filledCount}/${section.slots.length}',
+                  style: TextStyle(
+                    fontFamily: MangoFonts.mono,
+                    fontSize: 11,
+                    color: c.paperDim,
+                    letterSpacing: 1,
+                  ),
+                ),
+                _VehicleMenu(section: section),
+              ],
+            ),
+          ),
+          Divider(height: 1, thickness: 1, color: c.hairline),
+          _SlotList(slots: section.slots),
+        ],
+      ),
     );
   }
 }
@@ -141,11 +277,8 @@ class _SlotRow extends ConsumerWidget {
 
     return InkWell(
       onTap: () => _onTap(context, ref),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: c.hairline)),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -160,8 +293,8 @@ class _SlotRow extends ConsumerWidget {
                           slot.kind.title,
                           style: TextStyle(
                             fontFamily: MangoFonts.display,
-                            fontSize: 21,
-                            letterSpacing: -0.4,
+                            fontSize: 19,
+                            letterSpacing: -0.3,
                             height: 1.1,
                             color: c.paper,
                           ),
@@ -171,7 +304,7 @@ class _SlotRow extends ConsumerWidget {
                       _StatusTag(status: slot.kind.status),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 5),
                   MonoLine(slot.kind.subtitle, size: 11, dim: true),
                   const SizedBox(height: 10),
                   _StateLine(slot: slot),
@@ -309,41 +442,6 @@ class _Dot extends StatelessWidget {
       width: 6,
       height: 6,
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    );
-  }
-}
-
-/// Bloque de un vehículo: header con patente + contador + menú, y sus 4 slots.
-class _VehicleBlock extends ConsumerWidget {
-  const _VehicleBlock({required this.section});
-
-  final VehicleSection section;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final v = section.vehicle;
-    final hasAlias = v.alias != null && v.alias!.isNotEmpty;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 24),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 22),
-          child: HairlineHeader(
-            label: section.displayName,
-            countLabel: '${section.filledCount}/${section.slots.length}',
-            action: _VehicleMenu(section: section),
-          ),
-        ),
-        // Si hay alias, mostramos la patente real abajo (dato del cliente).
-        if (hasAlias)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 2, 22, 0),
-            child: MonoLine(v.patente, size: 11, dim: true),
-          ),
-        for (final slot in section.slots) _SlotRow(slot: slot),
-      ],
     );
   }
 }
@@ -489,9 +587,9 @@ class _CircularInfoState extends State<_CircularInfo> {
             'disponibles sin conexión. No los guardamos en ningún servidor.',
             style: TextStyle(
               fontFamily: MangoFonts.ui,
-              fontSize: 11,
+              fontSize: 12,
               height: 1.5,
-              color: c.paperFaint,
+              color: c.paperDim,
             ),
           ),
         ),
