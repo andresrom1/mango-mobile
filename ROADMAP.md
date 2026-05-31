@@ -5,7 +5,7 @@
 >
 > **Al terminar cada fase:** marcarla ✅, completar fecha y commits/PRs clave, y anotar cualquier desvío respecto a la spec.
 
-**Leyenda:** ⬜ Sin empezar · 🚧 En progreso · ✅ Completa · ⏸️ Bloqueada
+**Leyenda:** ⬜ Sin empezar · 🚧 En progreso · ✅ Completa · ⏸️ Bloqueada · ❌ Descartada
 
 ---
 
@@ -21,7 +21,7 @@
 | 5 | Documentación Digital | ✅ — local-only |
 | 6 | Tuve un Siniestro | ✅ — E2E verificado en device (POST llegó al backend) |
 | 7 | Necesito Ayuda | ✅ — E2E verificado en device · WhatsApp dispatch = deuda |
-| 8 | Recordatorios | ⬜ — local-only |
+| 8 | Recordatorios | ❌ — descartada (redundante con recordatorios nativos del SO) |
 | 9 | Cuenta Compartida | ⬜ — backend listo |
 
 ### Backend mock disponible para consumo (al cierre de Fase 2)
@@ -476,21 +476,31 @@ Primera ronda de feedback del usuario probando en Motorola Edge 50 (POST al back
 
 ---
 
-## Fase 8 — Recordatorios  ⬜
+## Fase 8 — Recordatorios  ❌ Descartada
 
-Fase 1 configurables, 100% local. Sin backend.
+**Decisión de producto (2026-05-31): no se implementa.** Durante el planning de la
+fase se concluyó que un recordatorio por fecha (vencimiento de licencia, VTV, etc.)
+es **redundante con la app nativa de Recordatorios/Calendario del teléfono**, que
+ya resuelve el caso de uso mejor (widgets, sync entre dispositivos, integración
+con el SO) y contra la que no tiene sentido competir con una versión inferior
+embebida. MANGO aporta valor donde es **dueño del dato** (pólizas, PAS, clima),
+no replicando una utilidad genérica del SO.
 
-### Flutter — ⬜
+Se evaluaron dos modelos antes de descartar: (1) recordatorios tipados
+licencia/VTV acoplados al vehículo con badge por card de póliza, y (2) un
+recordatorio **genérico** (título + detalle + fecha + anticipación, sin acople a
+vehículo). Fue al aterrizar el modelo genérico que se hizo evidente que era
+exactamente lo que la app nativa ya hace, y se decidió dejarlo afuera del spec.
 
-- [ ] Tabla drift `reminders` (id, type, target_id, due_date, anticipation_days, enabled).
-- [ ] Tipos: `licencia_conducir` (cliente) + `vtv` (por póliza/risk).
-- [ ] UI: toggle on/off, date picker, anticipación (30 / 15 / 7 / el día).
-- [ ] `flutter_local_notifications` alarmas **inexactas** (evita permiso `SCHEDULE_EXACT_ALARM` Android 13+).
-- [ ] TZ `America/Argentina/Buenos_Aires` @ 09:00 con paquete `timezone` (no depende del TZ del device).
-- [ ] Límite iOS 64 notificaciones: programar las N más próximas, reprogramar al disparar.
-- [ ] Badge en cards de Home calculado contra drift (sin llamada al backend).
+**No se escribió código.** No se sumó la dep `timezone` ni la tabla drift
+`reminders`; el schema drift sigue en **v2**.
 
-**Fecha:** — · **Commits:** — · **Desvíos:** —
+**Nota de limpieza pendiente (no de esta fase):** la campanita del header de Home
+(`home_screen.dart`, `CircleIcon` con `badge: true` hardcodeado y `onTap: () {}`
+vacío) quedó como placeholder muerto de cuando se preveía colgar ahí los
+recordatorios. Evaluar quitarla o reutilizarla para el historial de Alertas.
+
+**Fecha:** 2026-05-31 (descartada en planning) · **Commits:** — · **Desvíos:** feature completo fuera de scope.
 
 ---
 
@@ -530,6 +540,6 @@ Discusión de UX sobre el bottom nav posterior a la Fase 5. Estado:
 
 - Gamificación y Referidos (spec 4.7) — postergado
 - Formulario nativo de documentación de siniestro (reemplazo del Google Form)
-- Recordatorios automáticos vía API de aseguradoras (Fase 2 de 4.5)
+- **Recordatorios (feature 4.5 completo) — descartado**: redundante con los recordatorios nativos del SO (ver Fase 8). Incluye tanto los configurables (Fase 1) como los automáticos vía API de aseguradoras (Fase 2).
 - Revisión de renovación ya emitida (depende de APIs)
 - Mapa con ubicación en tiempo real post-Estado 2 (4.3)

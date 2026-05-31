@@ -430,6 +430,15 @@ El feature usa **push silencioso (data-only)**: el backend no muestra nada, solo
 
 ### 4.5 Recordatorios
 
+> ❌ **DESCARTADO (2026-05-31) — feature completo fuera de scope.** Decisión de
+> producto tomada en el planning de la Fase 8: un recordatorio por fecha es
+> **redundante con la app nativa de Recordatorios/Calendario del teléfono**, que
+> ya lo resuelve mejor (widgets, sync, integración con el SO). MANGO aporta valor
+> donde es dueño del dato (pólizas, PAS, clima), no replicando una utilidad
+> genérica del SO. Aplica tanto a los configurables (Fase 1) como a los
+> automáticos vía API de aseguradoras (Fase 2). El resto de esta sección queda
+> como registro histórico de lo que se evaluó. Ver `ROADMAP.md` → Fase 8.
+
 **Naturaleza:** valor agregado para el cliente. MANGO no se acuerda solo del seguro — también del auto y del conductor.
 
 **Fase 1 — Configurables (implementar ahora):** el cliente ingresa las fechas, la app avisa.
