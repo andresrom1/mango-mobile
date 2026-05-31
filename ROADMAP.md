@@ -19,7 +19,7 @@
 | 3 | Home (stack de pólizas) | ✅ |
 | 4 | Alertas Meteorológicas ⭐ | ✅ — E2E verificado en device · pendiente pulido de diseño (ver nota) |
 | 5 | Documentación Digital | ✅ — local-only |
-| 6 | Tuve un Siniestro | ✅ — pendiente verificación en device |
+| 6 | Tuve un Siniestro | ✅ — E2E verificado en device (POST llegó al backend) |
 | 7 | Necesito Ayuda | ⬜ — backend listo |
 | 8 | Recordatorios | ⬜ — local-only |
 | 9 | Cuenta Compartida | ⬜ — backend listo |
@@ -401,16 +401,24 @@ Botón global del bottom nav, no contextual a póliza. Solo Flutter — backend 
 - **"Avisá a tus contactos"** del prototipo (que linkea a Necesito Ayuda) **no se agregó** en esta fase — Fase 7 todavía está como `PhasePlaceholder`. Se va a sumar cuando Fase 7 quede lista, para no exponer un CTA que vaya a un placeholder.
 - **Refactor mid-task: switch expression → if-chain.** Inicialmente la zona de acción usaba `switch (state) { ClaimInitial(:final pas) => Padding(...) }` como expression dentro del `children` del ListView. En tests se observó que el case `ClaimInitial` no materializaba sus widgets (el case ClaimNotified/ClaimNoPas sí). Se refactorizó a un helper `_actionsFor(...)` con `if (s is ...) return [...]`, que también dejó el código más legible. **Causa raíz real (descubierta después):** los widgets nunca eran "no construidos" — vivían al final del ListView lazy y caían fuera del viewport del test (`skipOffstage:false` no traversa Slivers lazy). Para encontrarlos hay que `scrollUntilVisible` primero. El refactor a if-chain igual quedó porque es más claro.
 
+### Iteración de UX ya aplicada (post-feedback en device)
+
+Primera ronda de feedback del usuario probando en Motorola Edge 50 (POST al backend verificado), ya resuelta:
+
+1. **Banda 911 sin urgencia visual.** Primera versión era una fila con borde rojo + tipografía paper — se leía como "una fila más", no como alarma. → Reemplazada por una **banda con fondo rojo sólido**, hero text blanco display 26px, ícono SOS con **anillo blanco pulsando** (1.4s reverse), pill "911 →" en blanco sobre el rojo. Commit `eedba82`.
+2. **Swipe y botón "Llamar a Andy" pegados se confundían.** → Reorganizado: el **swipe va arriba**, justo después de la banda 911 (es la decisión clave del flujo); los **5 pasos** en el medio; el **botón "Llamar a Andy" al final** (escape hatch si querés hablar en vivo). Outline en Estado A, **filled en Estado B** donde es la única acción disponible. Commit `eedba82`.
+3. **Color "salmón" en la banda 911.** El token `bad` (#F26B6B) está pensado para errores soft (snackbars de validación) y no comunica suficiente urgencia para una emergencia real. → Banda 911 hardcodea **`_Call911Row.emergencyRed` (#D92020)** — rojo más saturado, dedicado al feature. `bad` queda intacto para el resto de la app. Commit `4ad531b`.
+
 ### Pendiente (no bloqueante)
 
-- **Verificación visual en device físico.** El usuario confirmó el plan y el flujo está testeado en widget tests, pero falta la pasada visual en el Motorola Edge 50: render del swipe (tracking del thumb, snap-back, spinner durante POST real), llamadas `tel:` reales, el lock de 48hs (forzar `notified_at` a -47hs y verificar que ese estado se mantiene, y a -48hs que vuelve a Estado A).
-- **Detalles de UX a iterar después de probar en device** (candidatos detectados al escribir la pantalla):
-  - El hero del Estado B usa el primer nombre del PAS en itálicas mango; revisar contraste vs paper en pantalla real.
-  - El fill de fondo del swipe es `mango.withValues(alpha: 0.18)`; ver si quema o queda muy sutil.
-  - El threshold 0.85 puede sentirse exigente; ajustar si el usuario lo encuentra duro de completar (no quiero bajarlo más por el riesgo de gesto accidental).
-- **Cuando se complete Fase 7**, evaluar si sumar una fila tipo "Avisá a tus contactos" en `ClaimScreen` (entre la fila 911 y los pasos) que dispare el flow de Necesito Ayuda.
+- **Reset lock de 48hs durante dev.** Para volver a Estado A después de probar el POST, hoy hay que borrar datos de la app desde Ajustes de Android (re-login completo). Pendiente decidir si agregar un **botón de "reset lock" oculto solo en `kDebugMode`** (release builds no lo verían). Útil para iterar UX del swipe; no bloquea.
+- **Detalles a iterar (candidatos detectados, no confirmados en device aún):**
+  - Hero del Estado B usa el primer nombre del PAS en itálicas mango; revisar contraste contra el `paper`.
+  - El fill de fondo del swipe es `mango.withValues(alpha: 0.18)`; ver si quema o queda muy sutil con el swipe arriba (más prominente).
+  - Threshold 0.85 del swipe — ajustar si se siente duro de completar (no bajarlo mucho por riesgo de gesto accidental).
+- **Cuando se complete Fase 7**, evaluar si sumar una fila tipo "Avisá a tus contactos" en `ClaimScreen` (entre la banda 911 y el swipe) que dispare el flow de Necesito Ayuda. Hoy queda afuera para no exponer un CTA que vaya a un `PhasePlaceholder`.
 
-**Fecha:** 2026-05-30 · **Commits:** `45e4420` (modelo + API + lock store) · `fe60e1a` (controller + state) · `17dbc44` (screen + ConfirmSwipe) · `0ab353d` (router) · `eef7295` (tests). **Desvíos:** ver arriba.
+**Fecha:** 2026-05-30 · **Commits:** `45e4420` (modelo + API + lock store) · `fe60e1a` (controller + state) · `17dbc44` (screen + ConfirmSwipe inicial) · `0ab353d` (router) · `eef7295` (tests) · `8e9b099` (roadmap) · `eedba82` (UX iter: banda 911 + swipe arriba) · `4ad531b` (rojo emergencia). **Desvíos:** ver arriba.
 
 ---
 
