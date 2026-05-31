@@ -20,7 +20,7 @@
 | 4 | Alertas Meteorológicas ⭐ | ✅ — E2E verificado en device · pendiente pulido de diseño (ver nota) |
 | 5 | Documentación Digital | ✅ — local-only |
 | 6 | Tuve un Siniestro | ✅ — E2E verificado en device (POST llegó al backend) |
-| 7 | Necesito Ayuda | ⬜ — backend listo · slot central del nav ya liberado |
+| 7 | Necesito Ayuda | ✅ — código completo · pendiente verificación en device · WhatsApp dispatch = deuda |
 | 8 | Recordatorios | ⬜ — local-only |
 | 9 | Cuenta Compartida | ⬜ — backend listo |
 
@@ -422,34 +422,53 @@ Primera ronda de feedback del usuario probando en Motorola Edge 50 (POST al back
 
 ---
 
-## Fase 7 — Necesito Ayuda  ⬜
+## Fase 7 — Necesito Ayuda  ✅
 
-> **Navegación:** el botón "Necesito Ayuda" va al **centro elevado del bottom nav** (rojo de emergencia, máxima accesibilidad con el pulgar). El 5º slot del bottom nav **ya quedó libre** al sacar Perfil (ver "Rediseño de navegación" abajo). Diseño decidido, implementación pendiente con esta fase.
+> **Navegación:** el botón "Necesito Ayuda" va al **centro elevado del bottom nav** (rojo de emergencia, máxima accesibilidad con el pulgar). El 5º slot del bottom nav **ya quedó libre** al sacar Perfil (ver "Rediseño de navegación" abajo). **Implementado.**
 
-### Backend — ✅ (Fase 2)
+### Backend (workflow-assistant) — ✅
 
-- [x] CRUD `/contactos-emergencia` con máx 3.
-- [x] `POST /emergencia/notificar` (Estado 1 / 2) con dedup vía rate-limit `3,1`.
-- [x] `DELETE /emergencia/tracking/{token}` (Estado 4).
-- [x] `GET /track/{token}` público (JSON con last_lat/lon).
-- [ ] Pendiente: dispatch real de WhatsApp a los contactos (TODO comentado).
-- [ ] Pendiente: `PATCH /emergencia/tracking/{token}/posicion` para que el dispositivo actualice lat/lon cada 2 min — depende de la lógica del cliente.
-- [ ] Pendiente: HTML con mapa en `/track/{token}` (hoy es JSON crudo).
+- [x] CRUD `/contactos-emergencia` con máx 3 (Fase 2).
+- [x] `POST /emergencia/notificar` (Estado 1 / 2) con dedup vía rate-limit `3,1` (Fase 2).
+- [x] `DELETE /emergencia/tracking/{token}` (Estado 4) (Fase 2).
+- [x] **`PATCH /emergencia/tracking/{token}/posicion`** — el device actualiza `last_lat/lon` cada ~2 min. **SIN `auth:mobile`** (lo llama el isolate del foreground service, sin Sanctum); autorizado por `update_secret` (decisión de seguridad C). `hash_equals` + 404 neutro / 410 si revocado-vencido. Throttle `30,1`.
+- [x] **Decisión de seguridad C**: columna nueva `update_secret` (64 chars) separada del `token` de lectura. El `token` va en la URL pública que se comparte; el `update_secret` nunca sale del device (única llave de escritura). `notificar` Estado 2 lo devuelve; `$hidden` en el modelo para no serializarlo nunca.
+- [x] **HTML con mapa en `GET /track/{token}`** vía content-negotiation (JSON si `Accept: application/json` — mantiene la app y los tests; HTML Leaflet/OSM al abrir en browser). Polling cada 20s; estado "ya no disponible".
+- [x] 17 tests Pest (PATCH ok/404-neutro/410/validación/sin-Sanctum + no expone secreto), suite Mobile 66/66, Pint pass, PHPStan 0.
+- [ ] **Deuda:** dispatch real de WhatsApp a los contactos (TODO comentado en `notify`). Depende de la WhatsApp Business API, todavía no integrada en el monorepo (misma deuda que `/siniestro`). Agendada para fase posterior.
 
-### Flutter — ⬜
+### Flutter (app/) — ✅
 
-- [ ] CRUD UI de contactos en perfil (máx 3, validación E.164).
-- [ ] Pantalla "Necesito Ayuda" con los 4 estados.
-- [ ] Estado 1 (estoy bien): one-shot GPS + `POST /emergencia/notificar { estado:1 }`.
-- [ ] Estado 2 (necesito que vengas): `POST { estado:2 }` → muestra `tracking_url` + Share nativo (`share_plus`).
-- [ ] Estado 3 (911): `tel:911` con checkbox "no avisar a mis contactos".
-- [ ] Estado 4: `DELETE /emergencia/tracking/{token}` + cierra el foreground service.
-- [ ] Permisos escalados: "while in use" al configurar → "always" al activar Estado 2.
-- [ ] Android: foreground service con notificación persistente ("MANGO está compartiendo tu ubicación").
-- [ ] iOS: `UIBackgroundModes = location` + justificación en ficha App Store.
-- [ ] Tracker que postea posición cada 2 min al endpoint pendiente (ver backend).
+- [x] Deps nuevas (maintenance verificado en pub.dev): `share_plus 12.0.2` (Flutter Favorite; 12.x por constraint de Flutter SDK), `flutter_foreground_task 9.2.2` (verified, `onRepeatEvent` + `foregroundServiceType: location`).
+- [x] Dominio sin DTO: `EmergencyContact` (E.164 que espeja la regex del backend, sin libphonenumber) + `EmergencyTracking`.
+- [x] `EmergencyApi` (contactos CRUD + notificar 1/2 + revocar) sobre el `dioProvider` heredado.
+- [x] `EmergencyController` (Riverpod): contactos + tracking activo; acciones devuelven error en voz de marca o null. `ActiveTrackingStore` (shared_prefs scopeado por email) para restaurar el tracking activo al reabrir.
+- [x] Pantalla "Necesito Ayuda" con los 4 estados (banda 911 siempre visible).
+- [x] Estado 1: GPS one-shot (reusa `getDeviceLocation` de weather) + `POST { estado:1 }`.
+- [x] Estado 2: `POST { estado:2 }` → tracking + `tracking_url` + Share nativo (`share_plus`) + arranca el foreground service.
+- [x] Estado 3 (911): `tel:911` + bottom sheet con checkbox "No avisar a mis contactos" **destildado por defecto** (por defecto avisa → Estado 1).
+- [x] Estado 4: `DELETE /emergencia/tracking/{token}` + corta el foreground service (frena el servicio aunque falle el DELETE).
+- [x] Permisos escalonados: "while in use" al abrir contactos → "always" al activar Estado 2 + `requestNotificationPermission`.
+- [x] Android: foreground service `location` con notificación persistente ("MANGO está compartiendo tu ubicación"). Isolate top-level (`@pragma vm:entry-point`) que postea cada 2 min con `update_secret`; en 410 corta el servicio.
+- [x] iOS: `UIBackgroundModes = location` + `NSLocation*UsageDescription` en `Info.plist`.
+- [x] CRUD UI de contactos (pantalla propia, máx 3, validación + normalización E.164), accesible desde la pantalla y desde **Perfil → Contactos de emergencia**.
+- [x] Navegación: botón central de emergencia en `MangoBottomNav` (rojo) cableado a `/ayuda` sobre el navigator raíz + `EmergencyBar.onAyuda`/`onSiniestro` del Home cableadas. Banda 911 extraída a `Emergency911Band` compartido (reusado por Siniestro y Ayuda; `claim_screen` refactorizado).
+- [x] Tests: `EmergencyContact` (E.164), `EmergencyTracking` (json/expiry), `ActiveTrackingStore` (round-trip/expiry/scope/clear). Suite total **95/95**, `flutter analyze` limpio.
 
-**Fecha:** — · **Commits:** — · **Desvíos:** —
+### Decisiones / desvíos clave
+
+- **Decisión de seguridad C (llave de escritura separada).** Discutido con el usuario: (A) PATCH público autorizado solo por el token de la URL se descartó (un link filtrado permitiría postear posiciones falsas); (B) PATCH bajo Sanctum se descartó (el isolate no tiene el token y puede expirar a mitad del tracking). Se eligió (C): `token` de lectura (compartido) ≠ `update_secret` de escritura (solo en el device).
+- **911 dispara Estado 1, no Estado 2.** El spec §4.3 sugiere que el 911 active por defecto el Estado 2 (tracking). El kickoff de esta fase pidió Estado 1 (ubicación estática) — más simple y sin foreground service en el camino del 911. Implementado según el kickoff; revisar si se quiere tracking en el 911.
+- **HTML del `/track` por content-negotiation** en lugar de cambiar el endpoint a HTML duro: mantiene el JSON para la app/polling y los tests de Fase 2 sin tocarlos.
+- **`share_plus` 12.0.2** (no 13.x) por el constraint `Flutter >=3.38.1` de la 13; 12.x sigue siendo Flutter Favorite y mantenida. API nueva `SharePlus.instance.share(ShareParams(...))`.
+
+### Pendiente (no bloqueante)
+
+- **Verificación end-to-end en device físico**: el flujo se cerró con `flutter analyze` limpio + 95/95 tests + backend 66/66, pero **falta la pasada en el Motorola**: permisos escalonados reales (Android 11+ manda a Ajustes para "always"), la notificación persistente del foreground service, el posteo cada 2 min llegando al PATCH, el Share del link, y el HTML del `/track` abierto desde WhatsApp con el mapa moviéndose.
+- **WhatsApp dispatch real** (deuda, ver Backend arriba).
+- **Reset de tracking en dev**: igual que el lock de Siniestro, para iterar UX conviene un atajo en `kDebugMode`.
+
+**Fecha:** 2026-05-31 · **Commits (workflow-assistant):** `20b9562` (PATCH posición + update_secret + HTML mapa). **Commits (mango-mobile):** `5ed481e` (Flutter: 4 estados + foreground service + nav). **Desvíos:** ver arriba.
 
 ---
 
@@ -498,7 +517,7 @@ Fase 1 configurables, 100% local. Sin backend.
 Discusión de UX sobre el bottom nav posterior a la Fase 5. Estado:
 
 - [x] **Perfil sale del bottom nav** (2026-05-30). Ahora se abre como **pantalla full (push)** desde el avatar de Firebase en el header de Inicio. La barra quedó en **4 tabs**: Inicio · Documentos · Siniestro · Alertas. Se expuso en Perfil el **toggle de tema dark/light** que antes solo vivía en la Style Gallery. Fix relacionado: `ProfileScreen` y `AlertasConfigScreen` ahora llevan su propio `MangoScaffold` — al salir del `StatefulShellRoute` perdían el ancestro `Material`, lo que rompía el `Switch` de la config de Alertas (`No Material widget found`). `flutter analyze` limpio, suite 78/78 verde. **Commits:** _(sin commitear aún)_.
-- [ ] **Necesito Ayuda al centro del bottom nav** — botón central elevado, rojo de emergencia. Slot ya liberado; se implementa con la Fase 7.
+- [x] **Necesito Ayuda al centro del bottom nav** (2026-05-31, Fase 7) — botón central rojo de emergencia en `MangoBottomNav`, cableado a `/ayuda`. La barra queda Inicio·Documentos · **[SOS]** · Siniestro·Alertas.
 - [ ] **Gamificación** — en pausa hasta tener el/los juegos. Idea tentativa (no cerrada): card al final del feed de Inicio, sin ocupar slot de barra. Descartado: mover Alertas a Inicio para liberarle el slot.
 
 ---
