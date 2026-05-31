@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/mango_colors.dart';
+import '../../../core/theme/mango_tokens.dart';
 import '../../../core/utils/mango_date.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../domain/shared_risk.dart';
@@ -14,11 +15,15 @@ class SharedRiskCard extends StatelessWidget {
     required this.risk,
     required this.expanded,
     required this.onToggle,
+    this.onRemove,
   });
 
   final SharedRisk risk;
   final bool expanded;
   final VoidCallback onToggle;
+
+  /// "Quitar vehículo": el invitado se desacopla de este vehículo compartido.
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -117,6 +122,32 @@ class SharedRiskCard extends StatelessWidget {
             Text(
               risk.pasDelTitular!.name,
               style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ],
+          if (onRemove != null) ...[
+            const SizedBox(height: 16),
+            Container(height: 1, color: c.hairline),
+            InkWell(
+              onTap: onRemove,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Row(
+                  children: [
+                    Icon(Icons.no_accounts_outlined,
+                        size: 18, color: c.paperDim),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Quitar vehículo',
+                      style: TextStyle(
+                        fontFamily: MangoFonts.ui,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: c.paperDim,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ],

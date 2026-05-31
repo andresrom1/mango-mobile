@@ -15,6 +15,7 @@ import '../../features/documents/presentation/documents_screen.dart';
 import '../../features/emergency/presentation/contacts_screen.dart';
 import '../../features/emergency/presentation/emergency_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/shared_risk/presentation/manage_conductors_screen.dart';
 import '../../features/weather/presentation/alertas_config_screen.dart';
 import '../../features/weather/presentation/alertas_screen.dart';
 import '../../shared/widgets/mango_bottom_nav.dart';
@@ -127,6 +128,21 @@ GoRouter router(Ref ref) {
             builder: (_, _) => const ContactsScreen(),
           ),
         ],
+      ),
+      // Vehículo Compartido (spec v2 §4.6): gestión de "Personas con acceso" a
+      // un vehículo propio. Se alcanza desde la card de póliza en Inicio.
+      GoRoute(
+        path: '/vehiculo-compartido/:polizaId',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, state) {
+          final polizaId = int.parse(state.pathParameters['polizaId']!);
+          final extra = state.extra as ({String label, String patente})?;
+          return ManageConductorsScreen(
+            polizaId: polizaId,
+            vehicleLabel: extra?.label ?? 'Vehículo',
+            patente: extra?.patente ?? '',
+          );
+        },
       ),
       GoRoute(
         path: '/style-gallery',

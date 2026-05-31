@@ -14,12 +14,16 @@ class PolicyCard extends StatelessWidget {
     required this.poliza,
     required this.expanded,
     required this.onToggle,
+    this.onShareVehicle,
     this.highlight = false,
   });
 
   final Poliza poliza;
   final bool expanded;
   final VoidCallback onToggle;
+
+  /// Abre la gestión de "Personas con acceso" (Vehículo Compartido).
+  final VoidCallback? onShareVehicle;
 
   /// La primera card del stack se destaca con borde mango (spec v2 §3).
   final bool highlight;
@@ -31,7 +35,7 @@ class PolicyCard extends StatelessWidget {
       accentBorder: highlight,
       expanded: expanded,
       header: _Header(poliza: poliza, expanded: expanded),
-      body: _Body(poliza: poliza),
+      body: _Body(poliza: poliza, onShareVehicle: onShareVehicle),
     );
   }
 }
@@ -76,9 +80,10 @@ class _Header extends StatelessWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.poliza});
+  const _Body({required this.poliza, this.onShareVehicle});
 
   final Poliza poliza;
+  final VoidCallback? onShareVehicle;
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +150,47 @@ class _Body extends StatelessWidget {
             letterSpacing: 1.4,
           ),
         ),
+        if (onShareVehicle != null) ...[
+          const SizedBox(height: 16),
+          Container(height: 1, color: c.hairline),
+          _ShareVehicleAction(onTap: onShareVehicle!),
+        ],
       ],
+    );
+  }
+}
+
+/// Fila de acción al pie de la card: abre "Personas con acceso" del vehículo.
+class _ShareVehicleAction extends StatelessWidget {
+  const _ShareVehicleAction({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          children: [
+            Icon(Icons.group_add_outlined, size: 18, color: c.mango),
+            const SizedBox(width: 10),
+            Text(
+              'Compartir vehículo',
+              style: TextStyle(
+                fontFamily: MangoFonts.ui,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: c.paper,
+              ),
+            ),
+            const Spacer(),
+            Icon(Icons.chevron_right_rounded, size: 20, color: c.paperDim),
+          ],
+        ),
+      ),
     );
   }
 }

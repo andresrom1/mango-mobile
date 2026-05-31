@@ -7,8 +7,11 @@ import '../../../core/theme/mango_tokens.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_state.dart';
+import '../../shared_risk/data/shared_risks_api.dart';
 import '../application/home_controller.dart';
 import '../domain/home_bundle.dart';
+import '../domain/poliza.dart';
+import '../domain/shared_risk.dart';
 import 'pas_block.dart';
 import 'policy_card.dart';
 import 'shared_risk_card.dart';
@@ -132,16 +135,16 @@ class _ProfileAvatar extends ConsumerWidget {
   }
 }
 
-class _HomeContent extends StatefulWidget {
+class _HomeContent extends ConsumerStatefulWidget {
   const _HomeContent({required this.bundle});
 
   final HomeBundle bundle;
 
   @override
-  State<_HomeContent> createState() => _HomeContentState();
+  ConsumerState<_HomeContent> createState() => _HomeContentState();
 }
 
-class _HomeContentState extends State<_HomeContent> {
+class _HomeContentState extends ConsumerState<_HomeContent> {
   /// Tracking de expansión por id de póliza / risk_id en compartidos.
   late final Set<String> _expanded;
 
@@ -159,6 +162,56 @@ class _HomeContentState extends State<_HomeContent> {
     setState(() {
       if (!_expanded.add(key)) _expanded.remove(key);
     });
+  }
+
+  void _openSharing(Poliza poliza) {
+    context.push(
+      '/vehiculo-compartido/${poliza.id}',
+      extra: (label: poliza.label, patente: poliza.patente),
+    );
+  }
+
+  Future<void> _confirmRemove(SharedRisk risk) async {
+    final c = context.colors;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: c.inkSoft,
+        title: Text(
+          '¿Quitar ${risk.label}?',
+          style: TextStyle(
+              color: c.paper, fontFamily: MangoFonts.ui, fontSize: 18),
+        ),
+        content: Text(
+          'Se va a dejar de mostrar en tu inicio. El titular puede volver a '
+          'compartirlo más adelante.',
+          style: TextStyle(color: c.paperDim, fontFamily: MangoFonts.ui),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('Cancelar', style: TextStyle(color: c.paperDim)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('Quitar', style: TextStyle(color: c.mango)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    try {
+      await ref.read(sharedRisksApiProvider).quitarVehiculo(risk.riskId);
+      await ref.read(homeControllerProvider.notifier).refresh();
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(content: Text('No pudimos quitar el vehículo. Probá de nuevo.')),
+        );
+    }
   }
 
   @override
@@ -182,6 +235,7 @@ class _HomeContentState extends State<_HomeContent> {
               poliza: bundle.polizasPropias[i],
               expanded: _expanded.contains('p:${bundle.polizasPropias[i].id}'),
               onToggle: () => _toggle('p:${bundle.polizasPropias[i].id}'),
+              onShareVehicle: () => _openSharing(bundle.polizasPropias[i]),
               highlight: i == 0,
             ),
             if (i < bundle.polizasPropias.length - 1)
@@ -191,7 +245,7 @@ class _HomeContentState extends State<_HomeContent> {
         if (bundle.riesgosCompartidos.isNotEmpty) ...[
           const SizedBox(height: 28),
           _SectionLabel(
-            label: 'Cuenta compartida',
+            label: 'Compartidos conmigo',
             count: bundle.riesgosCompartidos.length,
           ),
           const SizedBox(height: 10),
@@ -202,6 +256,7 @@ class _HomeContentState extends State<_HomeContent> {
                   _expanded.contains('s:${bundle.riesgosCompartidos[i].riskId}'),
               onToggle: () =>
                   _toggle('s:${bundle.riesgosCompartidos[i].riskId}'),
+              onRemove: () => _confirmRemove(bundle.riesgosCompartidos[i]),
             ),
             if (i < bundle.riesgosCompartidos.length - 1)
               const SizedBox(height: 12),
