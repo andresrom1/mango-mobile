@@ -1,16 +1,24 @@
 # Mango App — Especificaciones de Implementación
-**Versión:** 2.0
+**Versión:** 2.1
 **Estado:** Aprobada para desarrollo
 **Última actualización:** Mayo 2026
 **Basada en:** v1.5 + sesión de diseño técnico Mayo 2026
 
+> **Qué cambió en v2.1 (reconciliación con lo implementado — Fase 9):**
+> - **4.6 renombrado en UI a "Vehículo Compartido"** (la cuenta es individual; lo que se comparte es el auto). El código sigue `shared_risk`.
+> - **Modelo sin aceptación.** La llave es el email verificado por OAuth, así que invitar por email ya habilita el acceso. Se descartó el paso de "aceptar invitación" + el deep link. Se invita con **email + nombre** (no teléfono). El invitado se desacopla con **"Quitar vehículo"** (auto-revocación).
+> - **El conductor adicional NO recibe los documentos del titular** (corrige el §4.6 viejo): los documentos son locales por dispositivo (4.1). El invitado carga los suyos. Sí ve la cobertura del vehículo y el PAS del titular.
+> - **Siniestro (4.2): prelación de PAS de 3 niveles** — tu PAS → PAS del titular del vehículo compartido (mayor `sum_asegurada`) → **PAS por default de MANGO** (`MANGO_DEFAULT_PAS_EMAIL`). Antes el fallback cortaba en el tier 2.
+> - Endpoint nuevo: `DELETE /shared-risks/mias/{riskId}` (auto-revocación del invitado). `invitar` acepta y devuelve `name`.
+> - **Limpieza de drift de Fase 8:** el badge de recordatorios en la Home (§3) se marca descartado, consistente con el feature 4.5 (Recordatorios) ya descartado.
+>
 > **Qué cambió respecto a v1.5:**
 > - Stack tecnológico confirmado (Flutter, Firebase Auth, workflow-assistant como backend mock).
 > - Arquitectura de autenticación: OAuth real en el dispositivo (Google + Apple via Firebase).
 > - Modelo de PAS: un único PAS por cliente ("asesor dedicado"), no por póliza.
 > - Feature 4.2 (Siniestro): flujo rediseñado. Slider de confirmación, dos estados de pantalla, lock de 48hs. Dispatch de WhatsApp no automático.
 > - Feature 4.3 (Necesito Ayuda): contactos de emergencia se almacenan en backend. `tracking_url` se devuelve al cliente para compartir manualmente.
-> - Feature 4.6 renombrado: "Cuenta Compartida" en UI, `shared_risk` en código. Un usuario puede ser titular y conductor adicional simultáneamente.
+> - Feature 4.6: `shared_risk` en código (en v2.1 el nombre de UI pasó a "Vehículo Compartido", ver nota de arriba). Un usuario puede ser titular y conductor adicional simultáneamente.
 > - Home: cards ordenadas por `sum_asegurada` descendente. Primera card expandida.
 > - Gamificación (4.7): postergada a fase futura de desarrollo.
 > - API: prefijo `/api/mobile/v1/` en workflow-assistant.
@@ -28,7 +36,7 @@
    - [4.3 Necesito Ayuda](#43-necesito-ayuda)
    - [4.4 Alertas Meteorológicas](#44-alertas-meteorológicas)
    - [4.5 Recordatorios](#45-recordatorios)
-   - [4.6 Cuenta Compartida](#46-cuenta-compartida)
+   - [4.6 Vehículo Compartido](#46-vehículo-compartido)
    - [4.7 Gamificación y Referidos](#47-gamificación-y-referidos)
 5. [API Mobile — Contratos](#5-api-mobile--contratos)
 6. [Decisiones Descartadas](#6-decisiones-descartadas)
@@ -79,7 +87,7 @@ lib/
 │   ├── emergency/     # "Necesito Ayuda"
 │   ├── weather/       # 4.4 — Alertas Meteorológicas
 │   ├── reminders/
-│   ├── shared_risk/   # "Cuenta Compartida" en UI
+│   ├── shared_risk/   # "Vehículo Compartido" en UI
 │   └── gamification/  # postergado — estructura reservada
 ├── shared/            # widgets reutilizables, models comunes
 └── main.dart
@@ -196,9 +204,9 @@ Los cambios en el backend (revocación de cuenta compartida, póliza nueva, dato
 
 **Bloque del PAS:** aparece una sola vez en la pantalla (no dentro de cada card), ya que el PAS es único por cliente. Incluye nombre, matrícula, botón de llamada (`tel:`) y botón de WhatsApp (`wa.me/`).
 
-**Cards de riesgo compartido:** si el usuario es conductor adicional en el vehículo de otro cliente, esas cards aparecen en una sección separada identificada visualmente como "Cuenta Compartida". El PAS que se muestra en un riesgo compartido es el PAS del titular del vehículo.
+**Cards de riesgo compartido:** si el usuario es conductor adicional en el vehículo de otro cliente, esas cards aparecen en una sección separada identificada visualmente como "Compartidos conmigo". El PAS que se muestra en un riesgo compartido es el PAS del titular del vehículo.
 
-**Badge de recordatorios:** cada card muestra un indicador si tiene recordatorios vencidos o próximos a vencer, calculado localmente contra drift.
+**Badge de recordatorios:** ~~cada card muestra un indicador si tiene recordatorios vencidos o próximos a vencer~~ — **descartado** junto con el feature 4.5 (ver ROADMAP → Fase 8). No se implementa.
 
 **Bottom navigation — 5 tabs:**
 - Inicio
@@ -239,7 +247,13 @@ Sin cambios respecto a v1.5. Storage 100% local, sin sincronización con backend
 
 El aviso va siempre al PAS del usuario (`users.pas_id`) — es global, no depende del vehículo. Se mantiene incluso si el usuario está manejando un auto compartido cuyo titular tiene otro PAS: "llamá a tu PAS" sigue siendo cierto, el objetivo es contención inmediata, y eventualmente el titular interviene ("queda todo en familia"). Que un cliente tenga un riesgo compartido cuyo titular use otro PAS del mismo broker es un edge case aceptado.
 
-**Fallback:** si el usuario no es titular de ninguna póliza (es solo conductor adicional), `users.pas_id` es null. En ese caso se notifica al PAS del titular del vehículo compartido. Si tiene varios vehículos compartidos con distintos titulares, se usa el PAS del titular del **vehículo de mayor valor** (`sum_asegurada` más alto) — criterio determinístico y consistente con el orden de la Home.
+**Resolución del PAS — prelación de 3 niveles** (criterio: que la persona hable con alguien conocido cuanto antes; mejor un PAS que un 0800):
+
+1. **Tu PAS** — el asesor dedicado del titular. Alguien que ya te conoce.
+2. **PAS del titular del vehículo compartido** — si sos solo conductor adicional (`users.pas_id` null). Con varios compartidos de distintos titulares, se usa el del **vehículo de mayor valor** (`sum_asegurada` más alto) — determinístico y consistente con el orden de la Home. No te conoce, pero conoce el auto.
+3. **PAS por default de MANGO** (`MANGO_DEFAULT_PAS_EMAIL`) — último recurso. Un PAS de MANGO asesora en el momento crítico y luego canaliza al PAS que corresponda.
+
+Recién si no hay ninguno de los tres (ni default configurado) el endpoint devuelve `NO_PAS_ASSIGNED`.
 
 #### Estado A — Pantalla inicial (sin acción ejecutada)
 
@@ -476,36 +490,42 @@ El feature usa **push silencioso (data-only)**: el backend no muestra nada, solo
 
 ---
 
-### 4.6 Cuenta Compartida
+### 4.6 Vehículo Compartido
 
-**Nombre en UI:** "Cuenta Compartida"
+**Nombre en UI:** "Vehículo Compartido" (la cuenta es individual; lo que se comparte es el auto).
 **Nombre en código/modelos/endpoints:** `shared_risk` / `riesgo_compartido`
 
-**Descripción:** posibilidad de que otro usuario acceda al vehículo de un titular dentro de la app — para usar todas las funcionalidades de la app sobre ese vehículo.
+**Descripción:** posibilidad de que otro usuario acceda al vehículo de un titular dentro de la app — para usar las funcionalidades de la app sobre ese vehículo.
 
 **Modelo de usuario:**
 Un usuario puede simultáneamente:
 - Ser **titular** de sus propias pólizas
-- Ser **conductor adicional** en pólizas de otros usuarios
+- Ser **conductor adicional** en vehículos de otros usuarios
 
-Ambas vistas coexisten en la Home del usuario, en secciones separadas.
+Ambas vistas coexisten en la Home del usuario, en secciones separadas: **"Tus pólizas"** (donde sos titular) y **"Compartidos conmigo"** (vehículos que otros compartieron con vos).
 
 **Permisos del conductor adicional:**
-- Ver la documentación completa del vehículo compartido
-- Usar "Tuve un Siniestro" sobre ese vehículo
-- Recibir alertas meteorológicas (feature 4.4)
-- Recibir recordatorios del vehículo compartido (feature 4.5)
-- Configurar sus propios contactos de emergencia (no usa los del titular)
+- Ver los **datos de la póliza** del vehículo compartido (cobertura, suma, vigencia) y el **PAS del titular**.
+- Usar "Tuve un Siniestro" (resuelve al PAS según la prelación de 4.2).
+- Recibir alertas meteorológicas (feature 4.4).
+- Configurar sus propios contactos de emergencia (no usa los del titular).
+
+> **No comparte documentos.** El conductor adicional **NO** recibe los documentos que el titular cargó en su dispositivo — los documentos son **locales por dispositivo** (feature 4.1). Si quiere tener la documentación del auto a mano, **la carga en su propio dispositivo** (el atajo de Documentación ya le sugiere la patente del vehículo compartido). La UI lo aclara explícitamente al momento de invitar.
 
 **PAS en riesgo compartido:** el conductor adicional ve el PAS del titular del vehículo, no su propio PAS.
 
-**Flujo de invitación:**
-1. El titular elige qué vehículo compartir e ingresa nombre + teléfono del invitado
-2. `POST /api/mobile/v1/shared-risks/invitar` → backend genera link de invitación
-3. El titular comparte el link via Share nativo
-4. El invitado instala la app, se loguea con OAuth, acepta la invitación
+**Flujo de invitación (modelo sin aceptación):**
+La llave de acceso es el **email verificado por OAuth** (mismo modelo que el linking de identidad): si la persona puede loguearse con ese email, *es* esa persona. Por eso **no hay un paso de "aceptar"** ni deep link.
+1. El titular, desde la card de su vehículo, toca "Compartir vehículo" e ingresa **nombre + email** del invitado.
+2. `POST /api/mobile/v1/shared-risks/invitar` registra la invitación (idempotente por email).
+3. Opcional: el titular comparte un mensaje de texto por el Share nativo avisándole a la persona que se baje la app y entre con ese email.
+4. Cuando el invitado entra a la app con ese email, el vehículo **aparece solo** en su Home (sección "Compartidos conmigo"), sin acción extra.
 
-**Revocación:** el titular puede eliminar el acceso en cualquier momento. El vehículo desaparece de la Home del conductor adicional al siguiente sync.
+**Desacople por el invitado ("Quitar vehículo"):** el conductor adicional puede sacarse a sí mismo un vehículo compartido (`DELETE /shared-risks/mias/{riskId}`). Solo afecta su propia vista; el titular puede volver a compartirlo.
+
+**Revocación por el titular:** puede eliminar el acceso en cualquier momento (`DELETE /shared-risks/{polizaId}/{conductorId}`). El vehículo desaparece de la Home del conductor adicional al siguiente sync.
+
+> **Descartado (ver Fase 9 del ROADMAP):** invitar por teléfono, el paso de aceptación con token, y los deep links. El teléfono no sirve como llave (la identidad es por email OAuth); la aceptación es redundante porque el email ya autentica.
 
 **Límite:** 2 conductores adicionales por vehículo.
 
@@ -553,13 +573,14 @@ Todas las rutas usan el prefijo `/api/mobile/v1/`. El prefijo completo incluye e
 | `POST` | `/emergencia/notificar` | Sanctum | Estado 1 o 2 — dispatcha WhatsApp a contactos |
 | `DELETE` | `/emergencia/tracking/{token}` | Sanctum | Estado 4 — invalida token de tracking |
 
-### Cuenta Compartida (`shared_risk`)
+### Vehículo Compartido (`shared_risk`)
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| `GET` | `/shared-risks/{polizaId}` | Sanctum | Conductores adicionales de una póliza |
-| `POST` | `/shared-risks/invitar` | Sanctum | Genera link de invitación |
-| `DELETE` | `/shared-risks/{polizaId}/{conductorId}` | Sanctum | Revoca acceso |
+| `GET` | `/shared-risks/{polizaId}` | Sanctum | Conductores con acceso a una póliza (lado titular) |
+| `POST` | `/shared-risks/invitar` | Sanctum | Invita por `shared_with_email` + `name`. Idempotente por email |
+| `DELETE` | `/shared-risks/{polizaId}/{conductorId}` | Sanctum | El **titular** revoca el acceso de un conductor |
+| `DELETE` | `/shared-risks/mias/{riskId}` | Sanctum | El **invitado** se desacopla a sí mismo ("Quitar vehículo") |
 
 ### Referidos (postergado — reservado para futura implementación)
 

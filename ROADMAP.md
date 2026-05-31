@@ -22,7 +22,8 @@
 | 6 | Tuve un Siniestro | ✅ — E2E verificado en device (POST llegó al backend) |
 | 7 | Necesito Ayuda | ✅ — E2E verificado en device · WhatsApp dispatch = deuda |
 | 8 | Recordatorios | ❌ — descartada (redundante con recordatorios nativos del SO) |
-| 9 | Cuenta Compartida | ⬜ — backend listo |
+| 9 | Vehículo Compartido | ✅ — código completo · pendiente verificación E2E en device |
+| 10 | Des-mockeo / preparación API real | 🚧 — seam de Customer hecho · resto bloqueado por APIs reales |
 
 ### Backend mock disponible para consumo (al cierre de Fase 2)
 
@@ -468,7 +469,7 @@ Primera ronda de feedback del usuario probando en Motorola Edge 50 (POST al back
 
 ### Pendiente (no bloqueante)
 
-- **WhatsApp dispatch real** (deuda, ver Backend arriba).
+- **WhatsApp dispatch real** (deuda, ver Backend arriba). Detalle completo en [`workflow-assistant/docs/deuda-whatsapp-dispatch.md`](../workflow-assistant/docs/deuda-whatsapp-dispatch.md).
 - **Reset de tracking en dev**: igual que el lock de Siniestro, para iterar UX conviene un atajo en `kDebugMode`.
 - **Fila "Avisá a tus contactos" en `ClaimScreen`** (deuda de Fase 6, ahora desbloqueada): sumar un CTA en Siniestro que abra `/ayuda`. Quedó afuera de Fase 7 para no expandir scope; es un cambio chico.
 
@@ -504,25 +505,88 @@ recordatorios. Evaluar quitarla o reutilizarla para el historial de Alertas.
 
 ---
 
-## Fase 9 — Cuenta Compartida (`shared_risk`)  ⬜
+## Fase 9 — Vehículo Compartido (`shared_risk`)  ✅
 
-### Backend — ✅ (Fase 2)
+**Nombre en UI: "Vehículo Compartido"** (la cuenta es individual; lo que se
+comparte es el auto). Código sigue `shared_risk`. **Modelo "email, sin
+aceptación"** (decisión de producto, discutida en detalle al arrancar la fase):
+la llave es el email verificado por OAuth, así que invitar por email ya habilita
+el acceso del invitado. **Se descartó** el endpoint `accept` + deep links +
+pantalla de aceptación (redundantes: si podés loguearte con ese email, *sos* esa
+persona). Eso además destrabó el bloqueo del dominio placeholder (sin deep links
+no hacen falta App Links / Universal Links verificados).
 
-- [x] `GET /shared-risks/{polizaId}` + `POST /shared-risks/invitar` (idempotente, máx 2) + `DELETE /shared-risks/{polizaId}/{conductorId}`.
-- [x] Match por email en `/polizas` (Pattern C ya implementado).
-- [ ] Pendiente: endpoint `POST /shared-risks/accept/{token}` para que el invitado confirme desde el deep link — depende del flujo Flutter.
-- [ ] Pendiente: capa FCM "refrescá pólizas" cuando se revoca un shared_risk (spec v2 §"Refresco de datos y revocación") — Fase 9 lo pide implícitamente.
+### Flujo final
 
-### Flutter — ⬜
+- **Titular:** fila "Compartir vehículo" al pie de la card de póliza (Home,
+  expandida) → pantalla "Personas con acceso" → invitar (nombre + email) →
+  lista de conductores + Share de texto plano + revocar.
+- **Invitado:** el vehículo le aparece solo en Home (sección "Cuenta
+  compartida", cubierta por `GET /polizas`); acción "Quitar vehículo" en la card
+  → auto-revocación.
 
-- [ ] UI en detalle de póliza: lista conductores activos + CTA "Invitar".
-- [ ] Flow de invitación: input email → `POST /shared-risks/invitar` → Share nativo del `invite_url` devuelto.
-- [ ] Deep link `mango.broker/shared-risk/invite/{token}` con `app_links` o `uni_links`.
-- [ ] Pantalla de aceptación post-login: muestra titular + vehículo, CTA "Aceptar". Requiere endpoint `accept` (ver backend).
-- [ ] Conductor adicional ve `riesgos_compartidos` en Home (cubierto por `GET /polizas`).
-- [ ] Refresh on-foreground tras revocación (capa base ya alcanza para MVP; FCM es aceleración).
+### Backend (workflow-assistant) — ✅
 
-**Fecha:** — · **Commits:** — · **Desvíos:** —
+- [x] `GET /shared-risks/{polizaId}` + `POST /shared-risks/invitar` (idempotente, máx 2) + `DELETE /shared-risks/{polizaId}/{conductorId}` (Fase 2).
+- [x] **Migración `name` en `shared_risks`** (nullable) — el invite recibía `name` y lo tiraba; ahora se persiste y se devuelve en el payload para que "Personas con acceso" muestre a quién invitó. Verificada contra `information_schema`.
+- [x] **`SharedRisk::accessible()`** (no revocado + no vencido, **sin exigir `accepted_at`**) reemplaza a `active()` en la visibilidad del invitado (`PolizasController::riesgosCompartidos` + gate 403 de `isSharedWith`). **Era el hueco crítico del modelo sin aceptación:** `/polizas` filtraba con `active()` (exige `accepted_at`), que ninguna invitación real setea → el invitado no veía nada. `accepted_at` queda **vestigial**.
+- [x] **`DELETE /shared-risks/mias/{riskId}`** — auto-revocación del invitado ("Quitar vehículo"), autorizado por match del email autenticado (no es titular, no maneja `polizaId`).
+- [x] Seeder: invitación del lado titular (el Corolla del dev compartido con "Sofía") para ver "Personas con acceso" en dev sin invitar a mano.
+- [x] 70/70 Mobile (incl. nuevos: `name` persistido, pendiente-visible sin aceptar, auto-revoca, 404 por email ajeno), Pint pass, PHPStan 0.
+
+### Flutter (app/) — ✅
+
+- [x] Dominio `Conductor` (vista del titular sobre la fila; `displayName` cae al email si no hay nombre) — sin DTO.
+- [x] `SharedRisksApi` (listar/invitar/revocar titular + `quitarVehiculo` invitado) + `ConductorsController` (family por polizaId, acciones devuelven error en voz de marca, valida email + tope 2).
+- [x] `ManageConductorsScreen` ("Personas con acceso"): hero del vehículo + copy honesto, lista de conductores (nombre/email + Share + revocar con confirm), form de invitar (nombre + email) con la aclaración de documentos **en el momento de cargar los datos**.
+- [x] Fila "Compartir vehículo" al pie de `PolicyCard` + ruta `/vehiculo-compartido/:polizaId` (label/patente por `extra`).
+- [x] Acción "Quitar vehículo" en `SharedRiskCard` + confirm ("se deja de mostrar; el titular puede volver a compartirlo") → `quitarVehiculo` + refresh de Home.
+- [x] **Punto A ya cubierto:** `vehicleSuggestions` (Documentación) ya incluye las patentes de `riesgosCompartidos` — el invitado no tipea la patente al cargar la doc del auto compartido. Sin cambios.
+- [x] Share de texto plano (sin link mágico): *"Te di acceso a mi {auto} en MANGO. Bajá la app y entrá con tu mail."*
+- [x] Tests: `Conductor` (fromJson/displayName) + smoke de la pantalla (lista + copy + CTA + tope). Suite total **101/101**, `flutter analyze` limpio.
+
+### Decisiones / desvíos clave
+
+- **Spec §4.6 "ve la documentación completa" quedó viejo frente a Fase 5.** Los documentos son locales por device (constraint #3): el invitado **NO** recibe los del titular, **carga los suyos**. La UI lo aclara honestamente (constraints 5/6) en vez de prometer algo que la app no entrega. Lo que el invitado sí obtiene: cobertura del vehículo + PAS del titular.
+- **Spec reconciliado a v2.1** (2026-05-31): se actualizaron §4.6 (modelo sin aceptación, email+nombre, no comparte docs, "Quitar vehículo", "Compartidos conmigo"), §4.2 (prelación de PAS de 3 niveles), §3 (badge de recordatorios descartado) y la tabla de contratos (endpoint `mias/{riskId}`). El spec vuelve a ser autoritativo. Se renombró el label de la Home "Cuenta compartida" → "Compartidos conmigo" (estaba pendiente de Fase 9).
+- **Invitar por email, no por teléfono** (el spec decía "nombre + teléfono"): todo el modelo de identidad es por email OAuth (Pattern C) y el backend ya matcheaba por email. El teléfono no sirve como llave.
+- **Re-invitación tras "Quitar":** si el invitado se sale y el titular lo vuelve a invitar, reaparece (es por email). Comportamiento simple y aceptado: el titular manda sobre compartir, el invitado sobre su vista.
+- **FCM "refrescá pólizas" diferido** — el refresh on-foreground/pull ya alcanza para MVP (la spec lo marca como aceleración). Aparece/desaparece al próximo sync.
+
+### Pendiente (no bloqueante)
+
+- **Verificación E2E en device** (los dos lados: titular invita/comparte/revoca; invitado ve/quita).
+- ✅ **Resolución de PAS en Siniestro — RESUELTO (commit aparte).** Prelación implementada en `SiniestroController::resolvePas`: **1) tu PAS · 2) PAS del titular del vehículo compartido (mayor `sum_asegurada`, ahora con criterio `accessible()` — funciona sin `accepted_at`) · 3) default `config('mango.default_pas_email')` ← `MANGO_DEFAULT_PAS_EMAIL`**. El `422 NO_PAS_ASSIGNED` solo dispara si tampoco hay default. Nuevo `config/mango.php` + env documentada en `.env.example`. 6 tests Siniestro verdes (incl. tier 2 pendiente sin aceptar + caída al default), PHPStan 0.
+
+**Fecha:** 2026-05-31 · **Commits:** _(pendiente de commitear)_ · **Desvíos:** ver arriba.
+
+---
+
+## Fase 10 — Des-mockeo / preparación para API real  🚧
+
+Dejar la arquitectura lista para enchufar la data real sin reescribir lógica.
+La idea es que cada "mock" tenga **un solo seam** que se apaga por config/flag,
+no condicionales mock dispersos por los controllers. Algunas partes se pueden
+hacer ya (no dependen de ninguna API externa); otras están **bloqueadas** hasta
+tener la WhatsApp Business API y la API de datos de pas-web/aseguradoras.
+
+### Hecho ✅
+
+- [x] **Seam único de resolución de Customer.** `MobileAccount::resolveCustomerForMock()` → `resolveCustomer()` (nombre neutro). El fallback por email (mock laxo) quedó detrás de `config('mango.mock_customer_matching')`. Los 4 call sites (Polizas ×2, Siniestro, SharedRisks) llaman siempre al seam. **Flip a real = `MANGO_MOCK_CUSTOMER_MATCHING=false`, cero código.** Test de modo estricto (flag off → no matchea por email) verde. 73/73 Mobile, PHPStan 0.
+- [x] **PAS default configurable** (`config('mango.default_pas_email')`) — ya hecho en la tarea de Siniestro; el `config/mango.php` es el lugar central del des-mockeo.
+
+### Bloqueado por APIs reales ⏸️
+
+- [ ] **Dispatch de WhatsApp** (`POST /siniestro`, `POST /emergencia/notificar` Estado 1 y 2). Hoy se devuelve el PAS / `{ok}` sin mandar nada (TODOs en código). Depende de la **WhatsApp Business API**, no integrada en el monorepo. **Deuda documentada en detalle (3 puntos de dispatch, destinatarios, contenido, plan de implementación):** [`workflow-assistant/docs/deuda-whatsapp-dispatch.md`](../workflow-assistant/docs/deuda-whatsapp-dispatch.md). Cuando esté: dispatch detrás de un servicio inyectable + Job async (no `if (mock)` en el controller).
+- [ ] **Fuente de datos real** (PAS, Customer, Risk, Póliza salen del seeder). Reemplazar por la API de pas-web / aseguradoras. El seam `resolveCustomer()` ya aísla el lado identidad; falta el lado catálogo (pólizas/riesgos) — definir su seam cuando exista el contrato.
+
+### Housekeeping menor 🔧
+
+- [ ] **Referidos** (`ReferidosController`) — stub completo, feature 4.7 postergado. Sale cuando se retome 4.7.
+- [ ] **Códigos de error snake_case de Fase 1** (`invalid_firebase_token`, `apple_relay_email`) → uniformar a SCREAMING_SNAKE_CASE (la app ya los consume; coordinar el cambio con Flutter).
+- [ ] **Refactor "Customer → Lead"** (~50 referencias en el chat de cotización) — su propia mini-fase, ya anotado desde Fase 2.
+
+**Fecha:** 2026-05-31 (seam de Customer + PAS default) · **Commits:** _(pendiente de commitear)_ · **Desvíos:** —
 
 ---
 
@@ -533,6 +597,29 @@ Discusión de UX sobre el bottom nav posterior a la Fase 5. Estado:
 - [x] **Perfil sale del bottom nav** (2026-05-30). Ahora se abre como **pantalla full (push)** desde el avatar de Firebase en el header de Inicio. La barra quedó en **4 tabs**: Inicio · Documentos · Siniestro · Alertas. Se expuso en Perfil el **toggle de tema dark/light** que antes solo vivía en la Style Gallery. Fix relacionado: `ProfileScreen` y `AlertasConfigScreen` ahora llevan su propio `MangoScaffold` — al salir del `StatefulShellRoute` perdían el ancestro `Material`, lo que rompía el `Switch` de la config de Alertas (`No Material widget found`). `flutter analyze` limpio, suite 78/78 verde. **Commits:** _(sin commitear aún)_.
 - [x] **Necesito Ayuda al centro del bottom nav** (2026-05-31, Fase 7) — botón central rojo de emergencia en `MangoBottomNav`, cableado a `/ayuda`. La barra queda Inicio·Documentos · **[SOS]** · Siniestro·Alertas.
 - [ ] **Gamificación** — en pausa hasta tener el/los juegos. Idea tentativa (no cerrada): card al final del feed de Inicio, sin ocupar slot de barra. Descartado: mover Alertas a Inicio para liberarle el slot.
+
+---
+
+## Setup de red en dev (ngrok) — nota operativa
+
+Cambios para probar en device con links accesibles **fuera de la WiFi** (tracking
+de emergencia, invitaciones de Vehículo Compartido). No es progreso de feature;
+es configuración de dev, hoy en el working tree (decidir al commitear si queda o
+vuelve a LAN).
+
+- **App (Flutter):** `EnvConfig.apiBaseUrl` default → dominio ngrok estático
+  (`https://uningested-danial-tumulose.ngrok-free.dev`). Headers centralizados en
+  `EnvConfig.defaultHeaders` con **`ngrok-skip-browser-warning: true`** (sin él,
+  ngrok free intercala una página HTML y dio falla al parsear JSON). Aplicado al
+  dio principal, al de refresh y al **isolate del foreground service** del tracking.
+  Para volver a LAN: `--dart-define=MANGO_API_BASE_URL=http://192.168.0.15:8001`.
+- **Backend:** `.env` → `APP_URL` = el dominio ngrok (+ `php artisan config:clear`),
+  así el `tracking_url` y el `invite_url` se generan con el dominio público.
+- **Requiere:** túnel arriba → `ngrok http 8001 --url=https://uningested-danial-tumulose.ngrok-free.dev`.
+  Laravel sirve en `:8001`. Si el túnel está caído, `/track/...` muestra la página
+  "offline" de ngrok (no es la app).
+- **Aviso:** ngrok free tiene tope mensual + rate-limit; para uso normal en la red
+  local conviene el `--dart-define` a la IP LAN.
 
 ---
 
