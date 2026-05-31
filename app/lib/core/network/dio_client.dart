@@ -17,7 +17,7 @@ Dio dio(Ref ref) {
       baseUrl: EnvConfig.mobileApiUrl,
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 20),
-      headers: {'Accept': 'application/json'},
+      headers: {...EnvConfig.defaultHeaders},
     ),
   );
   dio.interceptors.add(AuthInterceptor(ref));
@@ -83,7 +83,7 @@ class AuthInterceptor extends Interceptor {
     final Dio bare = Dio(
       BaseOptions(
         baseUrl: EnvConfig.mobileApiUrl,
-        headers: {'Accept': 'application/json'},
+        headers: {...EnvConfig.defaultHeaders},
       ),
     );
     final Response<Map<String, dynamic>> res = await bare.post<Map<String, dynamic>>(

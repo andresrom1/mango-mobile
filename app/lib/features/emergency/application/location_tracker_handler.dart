@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
+import '../../../core/config/env_config.dart';
 import '../../weather/data/device_location.dart';
 
 /// Claves con las que la UI le pasa los datos del tracking al isolate.
@@ -46,7 +47,7 @@ class LocationTrackerHandler extends TaskHandler {
         baseUrl: _baseUrl!,
         connectTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 20),
-        headers: {'Accept': 'application/json'},
+        headers: {...EnvConfig.defaultHeaders},
       ));
     }
 
