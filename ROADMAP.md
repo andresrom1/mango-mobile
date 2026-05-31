@@ -20,7 +20,7 @@
 | 4 | Alertas Meteorológicas ⭐ | ✅ — E2E verificado en device · pendiente pulido de diseño (ver nota) |
 | 5 | Documentación Digital | ✅ — local-only |
 | 6 | Tuve un Siniestro | ✅ — E2E verificado en device (POST llegó al backend) |
-| 7 | Necesito Ayuda | ✅ — código completo · pendiente verificación en device · WhatsApp dispatch = deuda |
+| 7 | Necesito Ayuda | ✅ — E2E verificado en device · WhatsApp dispatch = deuda |
 | 8 | Recordatorios | ⬜ — local-only |
 | 9 | Cuenta Compartida | ⬜ — backend listo |
 
@@ -462,13 +462,17 @@ Primera ronda de feedback del usuario probando en Motorola Edge 50 (POST al back
 - **HTML del `/track` por content-negotiation** en lugar de cambiar el endpoint a HTML duro: mantiene el JSON para la app/polling y los tests de Fase 2 sin tocarlos.
 - **`share_plus` 12.0.2** (no 13.x) por el constraint `Flutter >=3.38.1` de la 13; 12.x sigue siendo Flutter Favorite y mantenida. API nueva `SharePlus.instance.share(ShareParams(...))`.
 
+### Verificación
+
+- [x] **End-to-end en device físico (Motorola Edge 50)** — confirmado por el usuario: los 4 estados funcionan, el tracking en background postea, el Share del link y el HTML del `/track` con mapa andan bien.
+
 ### Pendiente (no bloqueante)
 
-- **Verificación end-to-end en device físico**: el flujo se cerró con `flutter analyze` limpio + 95/95 tests + backend 66/66, pero **falta la pasada en el Motorola**: permisos escalonados reales (Android 11+ manda a Ajustes para "always"), la notificación persistente del foreground service, el posteo cada 2 min llegando al PATCH, el Share del link, y el HTML del `/track` abierto desde WhatsApp con el mapa moviéndose.
 - **WhatsApp dispatch real** (deuda, ver Backend arriba).
 - **Reset de tracking en dev**: igual que el lock de Siniestro, para iterar UX conviene un atajo en `kDebugMode`.
+- **Fila "Avisá a tus contactos" en `ClaimScreen`** (deuda de Fase 6, ahora desbloqueada): sumar un CTA en Siniestro que abra `/ayuda`. Quedó afuera de Fase 7 para no expandir scope; es un cambio chico.
 
-**Fecha:** 2026-05-31 · **Commits (workflow-assistant):** `20b9562` (PATCH posición + update_secret + HTML mapa). **Commits (mango-mobile):** `5ed481e` (Flutter: 4 estados + foreground service + nav). **Desvíos:** ver arriba.
+**Fecha:** 2026-05-31 · **Commits (workflow-assistant):** `20b9562` (PATCH posición + update_secret + HTML mapa). **Commits (mango-mobile):** `5ed481e` (Flutter: 4 estados + foreground service + nav) · `65f5f9e` (roadmap). **Desvíos:** ver arriba. **Verificado E2E en device.**
 
 ---
 
