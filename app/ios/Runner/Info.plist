@@ -8,6 +8,16 @@
 	<string>Usamos la cámara para que puedas sacarle una foto a tus documentos del auto.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Usamos tu galería para que puedas adjuntar fotos de tus documentos del auto.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Usamos tu ubicación para avisarte de alertas meteorológicas en tu zona y para compartirla con tus contactos cuando pedís ayuda.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Cuando activás "Necesito que vengan", compartimos tu ubicación en tiempo real con tus contactos de confianza hasta que lo cortes vos o pasen 4 horas, incluso con la app cerrada.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>fetch</string>
+		<string>remote-notification</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

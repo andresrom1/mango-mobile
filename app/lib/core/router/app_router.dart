@@ -12,6 +12,8 @@ import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/claim/presentation/claim_screen.dart';
 import '../../features/dev/style_gallery.dart';
 import '../../features/documents/presentation/documents_screen.dart';
+import '../../features/emergency/presentation/contacts_screen.dart';
+import '../../features/emergency/presentation/emergency_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/weather/presentation/alertas_config_screen.dart';
 import '../../features/weather/presentation/alertas_screen.dart';
@@ -113,6 +115,19 @@ GoRouter router(Ref ref) {
           ),
         ],
       ),
+      // Necesito Ayuda (spec v2 §4.3): pantalla full sobre el navigator raíz,
+      // alcanzada desde el botón central del bottom nav y la EmergencyBar.
+      GoRoute(
+        path: '/ayuda',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) => const EmergencyScreen(),
+        routes: [
+          GoRoute(
+            path: 'contactos',
+            builder: (_, _) => const ContactsScreen(),
+          ),
+        ],
+      ),
       GoRoute(
         path: '/style-gallery',
         parentNavigatorKey: rootNavigatorKey,
@@ -140,6 +155,8 @@ class _MangoShell extends StatelessWidget {
           index,
           initialLocation: index == navigationShell.currentIndex,
         ),
+        // Botón central de emergencia → "Necesito Ayuda" sobre el navigator raíz.
+        onCenterTap: () => rootNavigatorKey.currentContext?.push('/ayuda'),
       ),
     );
   }

@@ -73,7 +73,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ],
           ),
         ),
-        EmergencyBar(onSiniestro: () {}, onAyuda: () {}),
+        EmergencyBar(
+          onSiniestro: () => context.go('/siniestro'),
+          onAyuda: () => context.push('/ayuda'),
+        ),
         Expanded(
           child: async.when(
             loading: () => const _LoadingState(),

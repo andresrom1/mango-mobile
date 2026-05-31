@@ -113,6 +113,12 @@ class ProfileScreen extends ConsumerWidget {
               subtitle: 'Severidades y permiso de ubicación',
               onTap: () => context.push('/perfil/alertas'),
             ),
+            _SettingsRow(
+              icon: Icons.contacts_outlined,
+              label: 'Contactos de emergencia',
+              subtitle: 'Tus contactos de confianza para "Necesito Ayuda"',
+              onTap: () => context.push('/ayuda/contactos'),
+            ),
             _ThemeToggleRow(
               isDark: ref.watch(appThemeModeProvider) == ThemeMode.dark,
               onChanged: (_) =>
