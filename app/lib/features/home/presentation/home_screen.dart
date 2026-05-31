@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/mango_colors.dart';
 import '../../../core/theme/mango_tokens.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../auth/application/auth_controller.dart';
+import '../../auth/domain/auth_state.dart';
 import '../application/home_controller.dart';
 import '../domain/home_bundle.dart';
 import 'pas_block.dart';
@@ -57,10 +59,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const MangoLogo(height: 22),
-              CircleIcon(
-                icon: Icons.notifications_none_rounded,
-                badge: true,
-                onTap: () {},
+              Row(
+                children: [
+                  CircleIcon(
+                    icon: Icons.notifications_none_rounded,
+                    badge: true,
+                    onTap: () {},
+                  ),
+                  const SizedBox(width: 12),
+                  const _ProfileAvatar(),
+                ],
               ),
             ],
           ),
@@ -85,6 +93,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Avatar de Firebase en el header de Inicio. Es el único punto de entrada a
+/// Perfil (que salió del bottom nav). Tap → push a la pantalla full de Perfil.
+class _ProfileAvatar extends ConsumerWidget {
+  const _ProfileAvatar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final auth = ref.watch(authControllerProvider);
+    final avatarUrl = auth is AuthAuthenticated ? auth.user.avatarUrl : null;
+
+    return GestureDetector(
+      onTap: () => context.push('/perfil'),
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: c.inkSoft,
+          shape: BoxShape.circle,
+          border: Border.all(color: c.hairline),
+          image: avatarUrl != null
+              ? DecorationImage(image: NetworkImage(avatarUrl), fit: BoxFit.cover)
+              : null,
+        ),
+        child: avatarUrl == null
+            ? Icon(Icons.person_outline_rounded, size: 20, color: c.paperDim)
+            : null,
+      ),
     );
   }
 }

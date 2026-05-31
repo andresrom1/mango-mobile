@@ -20,7 +20,7 @@
 | 4 | Alertas Meteorológicas ⭐ | ✅ — E2E verificado en device · pendiente pulido de diseño (ver nota) |
 | 5 | Documentación Digital | ✅ — local-only |
 | 6 | Tuve un Siniestro | ✅ — E2E verificado en device (POST llegó al backend) |
-| 7 | Necesito Ayuda | ⬜ — backend listo |
+| 7 | Necesito Ayuda | ⬜ — backend listo · slot central del nav ya liberado |
 | 8 | Recordatorios | ⬜ — local-only |
 | 9 | Cuenta Compartida | ⬜ — backend listo |
 
@@ -424,6 +424,8 @@ Primera ronda de feedback del usuario probando en Motorola Edge 50 (POST al back
 
 ## Fase 7 — Necesito Ayuda  ⬜
 
+> **Navegación:** el botón "Necesito Ayuda" va al **centro elevado del bottom nav** (rojo de emergencia, máxima accesibilidad con el pulgar). El 5º slot del bottom nav **ya quedó libre** al sacar Perfil (ver "Rediseño de navegación" abajo). Diseño decidido, implementación pendiente con esta fase.
+
 ### Backend — ✅ (Fase 2)
 
 - [x] CRUD `/contactos-emergencia` con máx 3.
@@ -488,6 +490,16 @@ Fase 1 configurables, 100% local. Sin backend.
 - [ ] Refresh on-foreground tras revocación (capa base ya alcanza para MVP; FCM es aceleración).
 
 **Fecha:** — · **Commits:** — · **Desvíos:** —
+
+---
+
+## Rediseño de navegación (en curso, transversal a las fases)
+
+Discusión de UX sobre el bottom nav posterior a la Fase 5. Estado:
+
+- [x] **Perfil sale del bottom nav** (2026-05-30). Ahora se abre como **pantalla full (push)** desde el avatar de Firebase en el header de Inicio. La barra quedó en **4 tabs**: Inicio · Documentos · Siniestro · Alertas. Se expuso en Perfil el **toggle de tema dark/light** que antes solo vivía en la Style Gallery. Fix relacionado: `ProfileScreen` y `AlertasConfigScreen` ahora llevan su propio `MangoScaffold` — al salir del `StatefulShellRoute` perdían el ancestro `Material`, lo que rompía el `Switch` de la config de Alertas (`No Material widget found`). `flutter analyze` limpio, suite 78/78 verde. **Commits:** _(sin commitear aún)_.
+- [ ] **Necesito Ayuda al centro del bottom nav** — botón central elevado, rojo de emergencia. Slot ya liberado; se implementa con la Fase 7.
+- [ ] **Gamificación** — en pausa hasta tener el/los juegos. Idea tentativa (no cerrada): card al final del feed de Inicio, sin ocupar slot de barra. Descartado: mover Alertas a Inicio para liberarle el slot.
 
 ---
 

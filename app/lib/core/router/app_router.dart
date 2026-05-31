@@ -30,7 +30,6 @@ const List<MangoNavItem> _navItems = [
   (icon: Icons.folder_outlined, label: 'Documentos'),
   (icon: Icons.warning_amber_rounded, label: 'Siniestro'),
   (icon: Icons.bolt_rounded, label: 'Alertas'),
-  (icon: Icons.person_outline_rounded, label: 'Perfil'),
 ];
 
 /// Rutas que se pueden ver SIN sesión iniciada (o con sesión a medio armar).
@@ -99,19 +98,18 @@ GoRouter router(Ref ref) {
               ),
             ],
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/perfil',
-                builder: (_, _) => const ProfileScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'alertas',
-                    builder: (_, _) => const AlertasConfigScreen(),
-                  ),
-                ],
-              ),
-            ],
+        ],
+      ),
+      // Perfil salió del bottom nav: se abre como pantalla full (push) desde el
+      // avatar en el header de Inicio. Vive sobre el navigator raíz.
+      GoRoute(
+        path: '/perfil',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) => const ProfileScreen(),
+        routes: [
+          GoRoute(
+            path: 'alertas',
+            builder: (_, _) => const AlertasConfigScreen(),
           ),
         ],
       ),
@@ -124,7 +122,7 @@ GoRouter router(Ref ref) {
   );
 }
 
-/// Shell con bottom nav persistente sobre las 5 branches.
+/// Shell con bottom nav persistente sobre las 4 branches.
 class _MangoShell extends StatelessWidget {
   const _MangoShell({required this.navigationShell});
 

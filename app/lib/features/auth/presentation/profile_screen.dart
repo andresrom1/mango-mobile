@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/mango_colors.dart';
 import '../../../core/theme/mango_tokens.dart';
+import '../../../core/theme/theme_mode_provider.dart';
 import '../../../shared/widgets/hairline_header.dart';
 import '../../../shared/widgets/mango_button.dart';
+import '../../../shared/widgets/mango_scaffold.dart';
 import '../../../shared/widgets/text_atoms.dart';
 import '../application/auth_controller.dart';
 import '../domain/auth_state.dart';
@@ -22,16 +24,29 @@ class ProfileScreen extends ConsumerWidget {
 
     if (auth is! AuthAuthenticated) {
       // Defensivo: el router debería evitar este caso.
-      return const SizedBox.shrink();
+      return const MangoScaffold(body: SizedBox.shrink());
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const HairlineHeader(overline: '01', label: 'Perfil'),
-          const SizedBox(height: 24),
+    return MangoScaffold(
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Perfil salió del bottom nav: es una pantalla full pusheada, así
+            // que lleva su propio control para volver.
+            Align(
+              alignment: Alignment.centerLeft,
+              child: IconButton(
+                onPressed: () => context.pop(),
+                icon: Icon(Icons.arrow_back, color: c.paper),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const HairlineHeader(overline: '01', label: 'Perfil'),
+            const SizedBox(height: 24),
           Row(
             children: [
               CircleAvatar(
@@ -92,19 +107,81 @@ class ProfileScreen extends ConsumerWidget {
           const SizedBox(height: 32),
           const Overline('Configuración'),
           const SizedBox(height: 8),
-          _SettingsRow(
-            icon: Icons.bolt_rounded,
-            label: 'Alertas',
-            subtitle: 'Severidades y permiso de ubicación',
-            onTap: () => context.push('/perfil/alertas'),
+            _SettingsRow(
+              icon: Icons.bolt_rounded,
+              label: 'Alertas',
+              subtitle: 'Severidades y permiso de ubicación',
+              onTap: () => context.push('/perfil/alertas'),
+            ),
+            _ThemeToggleRow(
+              isDark: ref.watch(appThemeModeProvider) == ThemeMode.dark,
+              onChanged: (_) =>
+                  ref.read(appThemeModeProvider.notifier).toggle(),
+            ),
+            const Spacer(),
+            MangoButton(
+              label: 'Cerrar sesión',
+              variant: MangoButtonVariant.outline,
+              onTap: () => ref.read(authControllerProvider.notifier).logout(),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Fila de la sección Configuración con un switch (tema claro/oscuro).
+class _ThemeToggleRow extends StatelessWidget {
+  const _ThemeToggleRow({required this.isDark, required this.onChanged});
+
+  final bool isDark;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Icon(
+            isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+            size: 20,
+            color: c.mango,
           ),
-          const Spacer(),
-          MangoButton(
-            label: 'Cerrar sesión',
-            variant: MangoButtonVariant.outline,
-            onTap: () => ref.read(authControllerProvider.notifier).logout(),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Tema',
+                  style: TextStyle(
+                    fontFamily: MangoFonts.ui,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: c.paper,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  isDark ? 'Oscuro' : 'Claro',
+                  style: TextStyle(
+                    fontFamily: MangoFonts.ui,
+                    fontSize: 12,
+                    color: c.paperDim,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
+          Switch(
+            value: isDark,
+            onChanged: onChanged,
+            activeThumbColor: c.mango,
+          ),
         ],
       ),
     );
