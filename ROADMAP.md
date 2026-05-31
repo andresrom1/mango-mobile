@@ -558,7 +558,7 @@ no hacen falta App Links / Universal Links verificados).
 - **Verificación E2E en device** (los dos lados: titular invita/comparte/revoca; invitado ve/quita).
 - ✅ **Resolución de PAS en Siniestro — RESUELTO (commit aparte).** Prelación implementada en `SiniestroController::resolvePas`: **1) tu PAS · 2) PAS del titular del vehículo compartido (mayor `sum_asegurada`, ahora con criterio `accessible()` — funciona sin `accepted_at`) · 3) default `config('mango.default_pas_email')` ← `MANGO_DEFAULT_PAS_EMAIL`**. El `422 NO_PAS_ASSIGNED` solo dispara si tampoco hay default. Nuevo `config/mango.php` + env documentada en `.env.example`. 6 tests Siniestro verdes (incl. tier 2 pendiente sin aceptar + caída al default), PHPStan 0.
 
-**Fecha:** 2026-05-31 · **Commits:** _(pendiente de commitear)_ · **Desvíos:** ver arriba.
+**Fecha:** 2026-05-31 · **Commits:** mango-mobile `3a3b9ca` (Flutter) · workflow-assistant `d3c4620` (backend Fase 9 + Siniestro + des-mockeo) · spec/roadmap `dcde120`. **Desvíos:** ver arriba.
 
 ---
 
@@ -586,7 +586,7 @@ tener la WhatsApp Business API y la API de datos de pas-web/aseguradoras.
 - [ ] **Códigos de error snake_case de Fase 1** (`invalid_firebase_token`, `apple_relay_email`) → uniformar a SCREAMING_SNAKE_CASE (la app ya los consume; coordinar el cambio con Flutter).
 - [ ] **Refactor "Customer → Lead"** (~50 referencias en el chat de cotización) — su propia mini-fase, ya anotado desde Fase 2.
 
-**Fecha:** 2026-05-31 (seam de Customer + PAS default) · **Commits:** _(pendiente de commitear)_ · **Desvíos:** —
+**Fecha:** 2026-05-31 (seam de Customer + PAS default) · **Commits:** workflow-assistant `d3c4620` (incluido en el commit de backend de Fase 9). · **Desvíos:** —
 
 ---
 
