@@ -38,7 +38,6 @@ class AuthController extends _$AuthController {
       if (token != null && snapshot != null) {
         state = AuthAuthenticated(
           user: AuthUser.fromJson(snapshot['user'] as Map<String, dynamic>),
-          linked: (snapshot['linked'] as bool?) ?? false,
         );
         unawaited(_refreshInBackground());
         return;
@@ -82,18 +81,8 @@ class AuthController extends _$AuthController {
   Future<void> _exchangeSession({String? idToken}) async {
     final String token = idToken ?? await _service.getFreshIdToken();
     final result = await _api.session(token);
-    await _persist(result.user, result.linked, result.sanctumToken);
-    state = AuthAuthenticated(user: result.user, linked: result.linked);
-  }
-
-  /// Vinculación de identidad: declara el DNI. Lanza [AuthException] si falla.
-  Future<void> submitDni(String dni) async {
-    final bool linked = await _api.link(dni);
-    if (linked && state is AuthAuthenticated) {
-      final current = state as AuthAuthenticated;
-      state = current.copyWith(linked: true);
-      await _writeSnapshot(current.user, true);
-    }
+    await _persist(result.user, result.sanctumToken);
+    state = AuthAuthenticated(user: result.user);
   }
 
   Future<void> logout() async {
@@ -115,15 +104,14 @@ class AuthController extends _$AuthController {
     unawaited(_store.clear());
   }
 
-  Future<void> _persist(AuthUser user, bool linked, String token) async {
+  Future<void> _persist(AuthUser user, String token) async {
     await _store.writeToken(token);
-    await _writeSnapshot(user, linked);
+    await _writeSnapshot(user);
   }
 
-  Future<void> _writeSnapshot(AuthUser user, bool linked) {
+  Future<void> _writeSnapshot(AuthUser user) {
     return _store.writeSnapshot({
       'user': {'name': user.name, 'email': user.email, 'avatar_url': user.avatarUrl},
-      'linked': linked,
     });
   }
 }

@@ -7,9 +7,6 @@ enum AuthErrorKind {
   /// Apple con "Ocultar mi correo": no podemos identificar al tomador.
   appleRelayEmail,
 
-  /// El backend no pudo vincular los datos (DNI/email no matchean).
-  linkFailed,
-
   /// Problema de red / backend no disponible.
   network,
 
@@ -29,8 +26,6 @@ class AuthException implements Exception {
     AuthErrorKind.appleRelayEmail =>
       'Necesitamos tu correo real para identificarte. Iniciá sesión con Google, '
           'o volvé a entrar con Apple sin ocultar el correo.',
-    AuthErrorKind.linkFailed =>
-      'No pudimos vincular tus datos. Contactá a tu productor para resolverlo.',
     AuthErrorKind.network => 'No pudimos conectarnos. Revisá tu conexión e intentá de nuevo.',
     AuthErrorKind.unknown => 'Algo salió mal. Intentá de nuevo en un momento.',
   };

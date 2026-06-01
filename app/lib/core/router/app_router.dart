@@ -5,7 +5,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/auth/domain/auth_state.dart';
-import '../../features/auth/presentation/link_dni_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
@@ -35,8 +34,8 @@ const List<MangoNavItem> _navItems = [
   (icon: Icons.bolt_rounded, label: 'Alertas'),
 ];
 
-/// Rutas que se pueden ver SIN sesión iniciada (o con sesión a medio armar).
-const Set<String> _unauthedPaths = {'/splash', '/login', '/vincular'};
+/// Rutas que se pueden ver SIN sesión iniciada.
+const Set<String> _unauthedPaths = {'/splash', '/login'};
 
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
@@ -59,9 +58,8 @@ GoRouter router(Ref ref) {
           return loc == '/splash' ? null : '/splash';
         case AuthUnauthenticated():
           return loc == '/login' ? null : '/login';
-        case AuthAuthenticated(linked: false):
-          return loc == '/vincular' ? null : '/vincular';
-        case AuthAuthenticated(linked: true):
+        case AuthAuthenticated():
+          // Identidad = email OAuth. No hay paso de vinculación: todos entran.
           if (_unauthedPaths.contains(loc)) return '/inicio';
           return null;
       }
@@ -69,7 +67,6 @@ GoRouter router(Ref ref) {
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-      GoRoute(path: '/vincular', builder: (_, _) => const LinkDniScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             _MangoShell(navigationShell: navigationShell),

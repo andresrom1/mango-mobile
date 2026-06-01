@@ -28,17 +28,6 @@ class AuthApi {
     }
   }
 
-  /// Vinculación de identidad: declara el DNI para matchear al tomador.
-  /// Devuelve `true` si quedó vinculada.
-  Future<bool> link(String dni) async {
-    try {
-      await _dio.post<Map<String, dynamic>>('/auth/link', data: {'dni': dni});
-      return true;
-    } on DioException catch (e) {
-      throw _mapError(e);
-    }
-  }
-
   /// Cierra la sesión del dispositivo en el backend.
   Future<void> logout() async {
     try {
@@ -49,16 +38,12 @@ class AuthApi {
   }
 
   AuthException _mapError(DioException e) {
-    final int? status = e.response?.statusCode;
     final String? code = (e.response?.data is Map)
         ? (e.response!.data as Map)['code'] as String?
         : null;
 
     if (code == 'apple_relay_email') {
       return const AuthException(AuthErrorKind.appleRelayEmail);
-    }
-    if (code == 'link_failed' || status == 422) {
-      return const AuthException(AuthErrorKind.linkFailed);
     }
     if (e.type == DioExceptionType.connectionError ||
         e.type == DioExceptionType.connectionTimeout) {

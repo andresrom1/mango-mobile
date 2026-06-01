@@ -371,12 +371,12 @@ class _EmptyState extends StatelessWidget {
         const Overline('Sin pólizas'),
         const SizedBox(height: 8),
         Text(
-          'No tenés pólizas asociadas a tus datos todavía.',
+          'Todavía no tenés ninguna póliza activa.',
           style: Theme.of(context).textTheme.displaySmall,
         ),
         const SizedBox(height: 8),
         Text(
-          'Si pensás que es un error, escribile a tu PAS o al equipo de MANGO.',
+          'Cuando tengas una, aparece acá.',
           style:
               Theme.of(context).textTheme.bodyLarge?.copyWith(color: c.paperDim),
         ),

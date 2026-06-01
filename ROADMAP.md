@@ -14,7 +14,7 @@
 | Fase | Tema | Estado |
 |------|------|--------|
 | 0 | Scaffolding Flutter + Design System | ✅ |
-| 1 | Auth (OAuth real + claim DNI) | ✅ |
+| 1 | Auth (OAuth real, identidad = email; DNI descartado 2026-05-31) | ✅ |
 | 2 | Mock endpoints workflow-assistant | ✅ |
 | 3 | Home (stack de pólizas) | ✅ |
 | 4 | Alertas Meteorológicas ⭐ | ✅ — E2E verificado en device · pendiente pulido de diseño (ver nota) |
@@ -30,8 +30,7 @@
 Todos los endpoints viven en `workflow-assistant`, bajo `auth:mobile` (Sanctum sobre `MobileAccount`) salvo donde se indica. Formato de error estándar `{message, code, errors?}` aplicado por renderer global a `/api/mobile/v1/*`.
 
 **Auth (Fase 1):**
-- `POST /api/mobile/v1/auth/session` — intercambia Firebase ID Token por Sanctum token.
-- `POST /api/mobile/v1/auth/link` — claim DNI → matchea Customer (rate-limit 5/15min).
+- `POST /api/mobile/v1/auth/session` — intercambia Firebase ID Token por Sanctum token. Identidad = email OAuth; el tomador se resuelve por email (DNI descartado 2026-05-31).
 - `POST /api/mobile/v1/auth/logout`.
 
 **Pólizas (Fase 2):**
@@ -109,6 +108,12 @@ Extra no listado: Style Gallery (`features/dev`) para ver el design system, help
 ## Fase 1 — Auth (OAuth real)  ✅
 
 Login Google/Apple, sesión persistida, token llegando al backend. **Alcance ampliado:** se adelantó la **vinculación de identidad** (claim DNI + email), que el spec ubicaba en la fase de backend real.
+
+> **Enmienda 2026-05-31 — se descartó el DNI.** El claim por DNI se quitó: la identidad es **solo el email verificado por OAuth** (único dato certificado; `customers.email`/`dni` los auto-declara el cliente en checkout, sin verificación). Cambios aplicados sobre lo descrito abajo:
+> - Borrados: `POST /auth/link`, `LinkDniScreen`, ruta `/vincular`, gate `linked` del router, rate-limiter `mobile-link`, badge "Cuenta vinculada" del perfil.
+> - `MobileAccount::resolveCustomer()` → match por email puro (era el seam "mock"). `customer_id` queda **vestigial**.
+> - `/auth/session` ya no devuelve `linked`; toda cuenta autenticada entra a la app. Sin `Customer` → Home con compartidos por email + estado vacío.
+> - Tests: suite mobile backend 69 ✅, Flutter 101 ✅. Ver [[project-identity-linking-security]].
 
 ### Backend (workflow-assistant) — ✅
 

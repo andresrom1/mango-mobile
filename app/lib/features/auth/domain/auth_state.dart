@@ -15,18 +15,15 @@ class AuthUnauthenticated extends AuthState {
   const AuthUnauthenticated();
 }
 
-/// Hay sesión OAuth + Sanctum token. `linked` indica si la cuenta ya está
-/// vinculada a un tomador (Customer). Si no, hay que declarar el DNI.
+/// Hay sesión OAuth + Sanctum token. La identidad es el email verificado por
+/// OAuth; el tomador (si existe) se resuelve por email en el backend. No hay
+/// paso de vinculación: toda cuenta autenticada entra a la app.
 class AuthAuthenticated extends AuthState {
-  const AuthAuthenticated({required this.user, required this.linked});
+  const AuthAuthenticated({required this.user});
 
   final AuthUser user;
-  final bool linked;
 
-  AuthAuthenticated copyWith({AuthUser? user, bool? linked}) {
-    return AuthAuthenticated(
-      user: user ?? this.user,
-      linked: linked ?? this.linked,
-    );
+  AuthAuthenticated copyWith({AuthUser? user}) {
+    return AuthAuthenticated(user: user ?? this.user);
   }
 }

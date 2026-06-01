@@ -132,21 +132,23 @@ Flutter app
 
 **Separación de responsabilidades de Firebase:** Firebase resuelve dos cosas distintas — (a) identidad/login (Google/Apple) y (b) notificaciones push (FCM). **Todas las interacciones 1-a-1 con datos del negocio (pólizas, siniestro, emergencia, etc.) viajan por la API REST**, no por Firebase. Firebase entrega un ID Token que prueba la identidad; el backend lo verifica una sola vez y emite su propio Sanctum token. De ahí en más, toda la data fluye por la API.
 
-### Vinculación de identidad — OAuth ↔ cliente MANGO
+### Identidad — OAuth ↔ cliente MANGO
 
-Un `firebase_uid` no tiene relación con el registro de cliente que MANGO ya tiene en su sistema (el tomador de las pólizas). En el primer login hay que **vincular** ambas identidades. Mecanismo estándar de la industria ("account claiming"):
+> **Cambio de modelo (2026-05-31): se descartó el DNI.** La identidad es **únicamente el email verificado por OAuth**. No hay pantalla de DNI, ni `/auth/link`, ni concepto de "vinculado/no vinculado". Lo anterior (claim por DNI + OTP por WhatsApp) queda descartado — ver Decisiones Descartadas.
+
+El único dato verificado de toda la cadena es el **email de OAuth**: un tercero (Google/Apple) certifica que el usuario controla esa casilla. Tanto `customers.email` como `customers.dni` los **auto-declara el cliente en el checkout**, sin intervención del PAS — el DNI no agregaba ninguna verificación.
+
+Flujo:
 
 1. El usuario se loguea con Google/Apple → Firebase entrega identidad + email verificado.
-2. La app le pide declarar su **DNI**.
-3. El backend matchea contra el registro de cliente existente:
-   - `email OAuth` == email registrado del tomador, **y**
-   - `DNI declarado` == DNI registrado del tomador.
-4. Si ambos coinciden → se vincula el `firebase_uid` al cliente y se devuelve el Sanctum token con acceso a sus pólizas.
-5. Si no coinciden → no se vincula; se ofrece contacto con el PAS para resolver manualmente.
+2. `POST /auth/session` verifica el ID Token, hace upsert de `MobileAccount` y devuelve el Sanctum token. **Toda cuenta autenticada entra a la app.**
+3. El tomador propio se resuelve por email: `customers.email == email_oauth` (la columna es `unique` → 0 o 1 `Customer`). El login OAuth confirma retroactivamente el email declarado en el checkout.
+4. La Home arma su contenido por email: pólizas propias (del `Customer` con ese email, si existe) + riesgos compartidos a ese email. Cualquiera de los dos puede estar vacío.
+5. Una cuenta sin `Customer` (invitado / sin pólizas) **entra igual** y ve solo los riesgos compartidos a su email + estado vacío de pólizas propias.
 
-**Refuerzo opcional (más seguro):** OTP por WhatsApp al teléfono registrado del tomador — aprovecha la integración de WhatsApp Business existente. El DNI solo no es secreto; el OTP prueba control del teléfono registrado. Se evalúa según el nivel de riesgo aceptable.
+**Residuales aceptados:** comprar con un email y loguear con otro → esas pólizas no aparecen (soporte manual, fuera de la app). Email compartido en familia → no se aborda (el email es personal). Idea futura: OAuth también en el checkout para verificar ese email, con cuidado de no meter fricción.
 
-**Nota para la fase mock:** este paso no aplica todavía — cualquier usuario autenticado recibe las pólizas seed. La vinculación se implementa al conectar el backend real.
+`mobile_accounts.customer_id` quedó **vestigial** (columna viva, sin uso); se limpia en una migración futura.
 
 ### Ciclo de vida del token y sesión
 
@@ -160,7 +162,7 @@ Un `firebase_uid` no tiene relación con el registro de cliente que MANGO ya tie
 Apple devuelve `name` y `email` **solo en la primera autorización**; en logins posteriores vienen null. Por eso:
 
 - La app captura nombre + email en la **primera** respuesta de Sign in with Apple y los envía a `/auth/session`. El backend los persiste en el `firstOrCreate`. **Nunca** se sobrescriben con null en logins posteriores.
-- Si el usuario elige "Ocultar mi correo", Apple entrega un email de relay (`@privaterelay.appleid.com`) que **no coincidirá** con el email registrado del tomador. Para esos usuarios la vinculación por email falla → se cae al match por DNI + OTP por WhatsApp (ver "Vinculación de identidad").
+- Si el usuario elige "Ocultar mi correo", Apple entrega un email de relay (`@privaterelay.appleid.com`) que **no coincidirá** con el email registrado del tomador. Como la identidad es el email verificado, sin email real no se puede identificar al tomador → el relay se **rechaza** (app + backend en `/auth/session`); se le pide usar Google o re-autorizar Apple sin ocultar el correo.
 
 ### Separación de concerns — datos locales vs. backend
 
@@ -670,9 +672,9 @@ Todos los endpoints devuelven errores con una estructura consistente, alineada c
 
 ```json
 {
-  "message": "No pudimos encontrarte con esos datos. Escribile a tu PAS.",
-  "code": "ACCOUNT_LINK_FAILED",
-  "errors": { "dni": ["El DNI no coincide con nuestros registros."] }
+  "message": "No tenés acceso a esa póliza.",
+  "code": "POLIZA_FORBIDDEN",
+  "errors": {}
 }
 ```
 
@@ -708,6 +710,7 @@ Conserva todas las entradas de v1.5, más las siguientes agregadas en v2.0:
 | Modo "Estoy manejando" / "Viaje Largo" | Sin caso de uso que justifique la complejidad. |
 | Modo "Le presto mi auto" | Sin caso de uso suficientemente claro. |
 | Pantalla de pedidos estructurados al PAS | Contradice filosofía de contacto humano directo. |
+| Vinculación de identidad por DNI (claim por DNI + OTP por WhatsApp) | (2026-05-31) El email de OAuth es el único dato verificado; `customers.email`/`dni` los auto-declara el cliente en checkout. El DNI no agregaba verificación. Identidad = solo email OAuth, match por email contra `customers` (unique). Sin pantalla de DNI ni `/auth/link`; toda cuenta autenticada entra. |
 | Testimonios post-siniestro como social proof | Posible revisión a futuro. |
 | Recordatorio de vencimiento de cuota de patente | Trámite con calendario público y notificaciones nativas jurisdiccionales. |
 | Notificaciones Preventivas como módulo separado de Recordatorios | Unificado en feature 4.5. |

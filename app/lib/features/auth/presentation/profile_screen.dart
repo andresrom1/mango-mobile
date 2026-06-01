@@ -90,21 +90,6 @@ class ProfileScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 32),
-          Row(
-            children: [
-              Icon(
-                auth.linked ? Icons.check_circle_outline : Icons.error_outline,
-                size: 16,
-                color: auth.linked ? c.ok : c.warn,
-              ),
-              const SizedBox(width: 8),
-              Overline(
-                auth.linked ? 'Cuenta vinculada' : 'Sin vincular',
-                color: auth.linked ? c.ok : c.warn,
-              ),
-            ],
-          ),
-          const SizedBox(height: 32),
           const Overline('Configuración'),
           const SizedBox(height: 8),
             _SettingsRow(
