@@ -114,6 +114,7 @@ Login Google/Apple, sesión persistida, token llegando al backend. **Alcance amp
 > - `MobileAccount::resolveCustomer()` → match por email puro (era el seam "mock"). `customer_id` queda **vestigial**.
 > - `/auth/session` ya no devuelve `linked`; toda cuenta autenticada entra a la app. Sin `Customer` → Home con compartidos por email + estado vacío.
 > - Tests: suite mobile backend 69 ✅, Flutter 101 ✅. Ver [[project-identity-linking-security]].
+> - **Commits (2026-06-01):** workflow-assistant `506a3bd` · mango-mobile `72d8f95`. Verificado en device (Moto g42) antes de commitear.
 
 ### Backend (workflow-assistant) — ✅
 
@@ -121,7 +122,7 @@ Login Google/Apple, sesión persistida, token llegando al backend. **Alcance amp
 - [x] Modelo `MobileAccount` desacoplado de `User` (admin Breeze) y de `Customer` (chat). Tabla `mobile_accounts` con FK 1:1 nullable a `customers`.
 - [x] Guard Sanctum `mobile` sobre `MobileAccount`.
 - [x] `POST /api/mobile/v1/auth/session` — verifica token, rechaza Apple-relay, upsert por `firebase_uid` con fallback por `email` (OAuth-verified), Sanctum token TTL 60 días
-- [x] `POST /api/mobile/v1/auth/link` — claim: matchea `email` + `dni` contra `Customer`, setea `customer_id`. Rate-limit 5/15min para frenar brute-force de DNI. Copy de error neutral.
+- [x] ~~`POST /api/mobile/v1/auth/link` — claim: matchea `email` + `dni` contra `Customer`, setea `customer_id`. Rate-limit 5/15min.~~ **Removido 2026-06-01 (ver enmienda).**
 - [x] `POST /api/mobile/v1/auth/logout` — borra el token del dispositivo
 - [x] `routes/mobile.php` con middleware `auth:mobile`, registrado en `bootstrap/app.php` (prefijo `api/mobile/v1`)
 - [x] `CustomerSeeder` mínimo + 12 tests Pest (verde) + PHPStan 0 errores
@@ -131,12 +132,12 @@ Login Google/Apple, sesión persistida, token llegando al backend. **Alcance amp
 - [x] Deps: firebase_core ^3.8, firebase_auth ^5.3, google_sign_in ^6.2 (`serverClientId` apuntando al Web OAuth client), sign_in_with_apple ^6.1, flutter_secure_storage ^9.2, dio ^5.7, crypto ^3.0
 - [x] `AuthService` (Google + Apple, nonce SHA-256, captura nombre Apple en 1er login, rechazo local de email relay)
 - [x] `AuthNotifier` Riverpod con estado sellado (`AuthUnknown`/`Unauthenticated`/`Authenticated{linked}`), bootstrap con snapshot offline + refresh best-effort
-- [x] Pantallas: `SplashScreen`, `LoginScreen` (Google + Apple condicional iOS), `LinkDniScreen` (claim DNI sin input de email), `ProfileScreen` (reemplaza el placeholder de Fase 0)
+- [x] Pantallas: `SplashScreen`, `LoginScreen` (Google + Apple condicional iOS), ~~`LinkDniScreen`~~ (**borrada 2026-06-01**), `ProfileScreen` (reemplaza el placeholder de Fase 0)
 - [x] `SecureTokenStore` (Sanctum token + snapshot de sesión) en Keychain/Keystore
 - [x] `AuthApi` + Dio client con `AuthInterceptor`: Bearer en cada request + refresh-on-401 (fresh ID Token → re-`/auth/session` → retry 1 vez → si falla, logout)
 - [x] Router go_router refactorizado a provider Riverpod con guards y `refreshListenable` por estado de auth
 - [x] Firebase project `mango-broker` configurado vía `flutterfire configure` (SHA-1 debug registrado, OAuth Android client_type=1 + Web client_type=3 en `google-services.json`)
-- [x] Flujo end-to-end verificado en device físico (Motorola Edge 50, Android 16): login Google → LinkDniScreen → DNI → ProfileScreen → restore sesión → logout.
+- [x] Flujo end-to-end verificado en device físico (Motorola Edge 50, Android 16): login Google → LinkDniScreen → DNI → ProfileScreen → restore sesión → logout. **Nota:** desde 2026-06-01 el flujo es login → Home directo (sin DNI); re-verificado en Moto g42.
 
 ### Decisiones / desvíos clave
 
@@ -147,7 +148,7 @@ Login Google/Apple, sesión persistida, token llegando al backend. **Alcance amp
   - `users` — admin panel, Breeze pristine (revertido a estado pre-Fase-1)
   - `customers` — tomador real, chat workflow, sin auth
   - `mobile_accounts` (NUEVO) — identidad Firebase, FK 1:1 nullable a Customer, soporta el Pattern C (tercero compartido por email sin Customer propio)
-- **Pattern B simplificado:** si email+DNI no matchean un Customer, la app dice "No tenés pólizas asociadas a tus datos." Sin "limbo PAS-seedeará". Customer solo nace por chat o checkout, no por mobile.
+- **Pattern B simplificado:** ~~si email+DNI no matchean un Customer~~ (desde 2026-06-01: si el email no matchea un Customer), la app entra igual y muestra "Todavía no tenés ninguna póliza activa." Customer solo nace por chat o checkout, no por mobile.
 - **Naming:** el `Customer` (tabla `customers`, ya existente) cumple el rol de **tomador**. No se renombró a `Taker` para no romper el flujo de cotización existente.
 - **Bug bloqueador AF_UNIX `connect` en Windows 11 (build 26200):** el daemon de Gradle moría al abrir cualquier `Selector` JDK. Diagnóstico mostró que `UnixDomainSockets.connect0` syscall fallaba con `WSAEINVAL` a nivel SO (bind OK, connect roto). **McAfee desinstalado innecesariamente** (no era esa la causa). Fix real: `netsh winsock reset` + reboot. Diagnóstico completo en `docs/fase-1-firebase-continuacion.md`. Lección registrada en memoria global (`diagnostic_principle_debug_flags.md`): correr con `--debug --stacktrace` ANTES de proponer cambios destructivos.
 - **Google Sign-In Android requiere `serverClientId`:** `google_sign_in` v6 sin ese parámetro devuelve null silenciosamente tras elegir cuenta. Se hardcodeó el Web OAuth client ID en `auth_service.dart`.
@@ -158,7 +159,7 @@ Login Google/Apple, sesión persistida, token llegando al backend. **Alcance amp
 - **Snackbar de errores invisible en `LoginScreen`** (cosmético): el flujo feliz cierra OK; solo los errores de auth no se muestran bien por contraste con NOIR. Revisar background/foreground del SnackBar en Fase 2.
 - **UX checkout en workflow-assistant:** comunicar al cliente que el email recolectado es la llave de acceso a la app y el canal de notificaciones. Va en docs de `workflow-assistant/`, no de la app.
 
-**Fecha:** 2026-05-28 · **Commits:** mango-mobile `9dea5e7` (Fase 1 inicial) + `e63590b` (Firebase + Google Sign-In fix) · workflow-assistant `969e38e` (Fase 1 inicial) + `bbfea2b` (refactor MobileAccount). **Desvíos:** ver arriba.
+**Fecha:** 2026-05-28 (enmienda 2026-06-01) · **Commits:** mango-mobile `9dea5e7` (Fase 1 inicial) + `e63590b` (Firebase + Google Sign-In fix) + `72d8f95` (identidad = email, DNI descartado) · workflow-assistant `969e38e` (Fase 1 inicial) + `bbfea2b` (refactor MobileAccount) + `506a3bd` (identidad = email, DNI descartado). **Desvíos:** ver arriba + enmienda.
 
 ---
 
