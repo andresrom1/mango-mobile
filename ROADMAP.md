@@ -24,7 +24,7 @@
 | 8 | Recordatorios | ❌ — descartada (redundante con recordatorios nativos del SO) |
 | 9 | Vehículo Compartido | ✅ — E2E verificado en device (2026-06-01) |
 | 10 | Des-mockeo / preparación API real | 🚧 — seam de Customer hecho · resto bloqueado por APIs reales |
-| 11 | Compartir MANGO (feature 4.7) | ✅ — card al pie del Home + share sheet nativo, E2E en device (2026-06-02) · queda borrar stub referidos backend |
+| 11 | Compartir MANGO (feature 4.7) | ✅ — card al pie del Home + share sheet nativo, E2E en device (2026-06-02) |
 
 ### Backend mock disponible para consumo (al cierre de Fase 2)
 
@@ -589,7 +589,7 @@ tener la WhatsApp Business API y la API de datos de pas-web/aseguradoras.
 
 ### Housekeeping menor 🔧
 
-- [ ] **Referidos** (`ReferidosController` + ruta `GET /referidos/link`) — **eliminar**. El stub se creó para el modelo viejo de referidos con link único; la 4.7 nueva ("Compartir MANGO", spec v3.0) es client-only y **no usa backend**. Borrar controller + ruta al implementar Fase 11.
+- [x] **Referidos** (`ReferidosController` + ruta `GET /referidos/link`) — **ELIMINADO (2026-06-02, commit `d8412f8`).** El stub era del modelo viejo de referidos con link único; la 4.7 ("Compartir MANGO", spec v3.0) es client-only y no usa backend. Borrados controller + ruta + test.
 - [ ] **Códigos de error snake_case de Fase 1** (`invalid_firebase_token`, `apple_relay_email`) → uniformar a SCREAMING_SNAKE_CASE (la app ya los consume; coordinar el cambio con Flutter).
 - [ ] **Refactor "Customer → Lead"** (~50 referencias en el chat de cotización) — su propia mini-fase, ya anotado desde Fase 2.
 
@@ -636,10 +636,10 @@ quiere correr la voz. El momento real es offline.
 
 - [x] **Verificación E2E en device — HECHA (2026-06-02).** Confirmado por el usuario:
   rediseño del Home + share sheet nativo (mensaje + link) funcionando. Commit `03f875d`.
-- [ ] **Backend housekeeping (workflow-assistant):** borrar `ReferidosController` +
-  ruta `GET /referidos/link` (stub del modelo viejo de referidos; la 4.7 es
-  100% client-side y la app ya no lo consume — verificado: 0 refs en Flutter).
-  Ver Fase 10 → Housekeeping.
+- [x] **Backend housekeeping (workflow-assistant) — HECHO (2026-06-02).** Borrados
+  `ReferidosController`, su ruta `GET /referidos/link` y su test (stub del modelo
+  viejo; la 4.7 es client-only y la app ya no lo consumía). Suite Mobile 67/67,
+  Pint pass, PHPStan 0. Commit workflow-assistant `d8412f8`.
 
 ### Notas de producto (del spec, no perder de vista)
 
@@ -653,7 +653,7 @@ quiere correr la voz. El momento real es offline.
   normativa SSN sobre comisiones a no-matriculados. Verificar con la matrícula del
   PAS antes de cualquier futura excepción.
 
-**Fecha:** 2026-06-02 · **Commits:** mango-mobile `03f875d` (rediseño Home + card Compartir). · **Desvíos:** se sumó un rediseño del Home (logo, sin EmergencyBar superior, cards colapsadas, botón WhatsApp circular del PAS, splash full-width) junto con la card 4.7 — ver "Rediseño de navegación". Pendiente menor: borrar `ReferidosController` en el backend.
+**Fecha:** 2026-06-02 · **Commits:** mango-mobile `03f875d` (rediseño Home + card Compartir) · workflow-assistant `d8412f8` (borrado del stub de referidos). · **Desvíos:** se sumó un rediseño del Home (logo, sin EmergencyBar superior, cards colapsadas, botón WhatsApp circular del PAS, splash full-width) junto con la card 4.7 — ver "Rediseño de navegación".
 
 ---
 
