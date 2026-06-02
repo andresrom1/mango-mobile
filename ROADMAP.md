@@ -24,7 +24,7 @@
 | 8 | Recordatorios | ❌ — descartada (redundante con recordatorios nativos del SO) |
 | 9 | Vehículo Compartido | ✅ — E2E verificado en device (2026-06-01) |
 | 10 | Des-mockeo / preparación API real | 🚧 — seam de Customer hecho · resto bloqueado por APIs reales |
-| 11 | Compartir MANGO (feature 4.7) | 🚧 — card al pie del Home + share sheet nativo (Flutter listo, falta verificar en device + borrar stub referidos backend) |
+| 11 | Compartir MANGO (feature 4.7) | ✅ — card al pie del Home + share sheet nativo, E2E en device (2026-06-02) · queda borrar stub referidos backend |
 
 ### Backend mock disponible para consumo (al cierre de Fase 2)
 
@@ -597,7 +597,7 @@ tener la WhatsApp Business API y la API de datos de pas-web/aseguradoras.
 
 ---
 
-## Fase 11 — Compartir MANGO (feature 4.7)  🚧
+## Fase 11 — Compartir MANGO (feature 4.7)  ✅
 
 Crecimiento de boca en boca, **sin programa de afiliación**. Reemplaza la antigua
 "Gamificación y Referidos" (descartada definitivamente). Spec autoritativa:
@@ -613,7 +613,7 @@ quiere correr la voz. El momento real es offline.
   `ReferidosController` + la ruta `GET /referidos/link` (stub del modelo viejo,
   ver Fase 10 → Housekeeping).
 
-### Flutter (app/) — ✅ (falta verificación en device)
+### Flutter (app/) — ✅
 
 - [x] **Card al pie del feed de Home** — último ítem, después de pólizas propias y
   "Compartidos conmigo". No banner fijo, no popup, no interrumpe; se llega
@@ -634,8 +634,8 @@ quiere correr la voz. El momento real es offline.
 
 ### Pendiente
 
-- [ ] **Verificación E2E en device** — abrir el share sheet nativo y confirmar que
-  el mensaje + link salen bien (sin commitear hasta el OK del usuario, [[feedback-verify-on-device-before-commit]]).
+- [x] **Verificación E2E en device — HECHA (2026-06-02).** Confirmado por el usuario:
+  rediseño del Home + share sheet nativo (mensaje + link) funcionando. Commit `03f875d`.
 - [ ] **Backend housekeeping (workflow-assistant):** borrar `ReferidosController` +
   ruta `GET /referidos/link` (stub del modelo viejo de referidos; la 4.7 es
   100% client-side y la app ya no lo consume — verificado: 0 refs en Flutter).
@@ -653,7 +653,7 @@ quiere correr la voz. El momento real es offline.
   normativa SSN sobre comisiones a no-matriculados. Verificar con la matrícula del
   PAS antes de cualquier futura excepción.
 
-**Fecha:** — · **Commits:** — · **Desvíos:** —
+**Fecha:** 2026-06-02 · **Commits:** mango-mobile `03f875d` (rediseño Home + card Compartir). · **Desvíos:** se sumó un rediseño del Home (logo, sin EmergencyBar superior, cards colapsadas, botón WhatsApp circular del PAS, splash full-width) junto con la card 4.7 — ver "Rediseño de navegación". Pendiente menor: borrar `ReferidosController` en el backend.
 
 ---
 
