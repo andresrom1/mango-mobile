@@ -9,6 +9,7 @@ import '../../../shared/widgets/hairline_header.dart';
 import '../../../shared/widgets/mango_button.dart';
 import '../../../shared/widgets/mango_scaffold.dart';
 import '../../../shared/widgets/text_atoms.dart';
+import '../../home/presentation/share_mango_card.dart';
 import '../application/auth_controller.dart';
 import '../domain/auth_state.dart';
 
@@ -110,6 +111,13 @@ class ProfileScreen extends ConsumerWidget {
                   ref.read(appThemeModeProvider.notifier).toggle(),
             ),
             const Spacer(),
+            MangoButton(
+              label: 'Compartir',
+              icon: Icons.share_rounded,
+              variant: MangoButtonVariant.outline,
+              onTap: ShareMangoCard.share,
+            ),
+            const SizedBox(height: 12),
             MangoButton(
               label: 'Cerrar sesión',
               variant: MangoButtonVariant.outline,

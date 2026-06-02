@@ -20,6 +20,19 @@ abstract final class EnvConfig {
   /// URL completa base para las llamadas mobile.
   static String get mobileApiUrl => '$apiBaseUrl$apiPrefix';
 
+  /// URL pública de la app para "Compartir MANGO" (feature 4.7). Lleva un UTM
+  /// **genérico** (`utm_source=app_share`): permite medir en agregado cuántas
+  /// instalaciones vienen del share, sin identificar al que comparte ni al
+  /// destinatario (medición de canal, no por usuario).
+  ///
+  /// El dominio es **placeholder** — el definitivo no está decidido (candidatos:
+  /// mangobroker.com.ar / mangoseguros.com.ar). Sobreescribible al compilar:
+  ///   flutter run --dart-define=MANGO_SHARE_URL=https://dominio-real/?utm_source=app_share
+  static const String appShareUrl = String.fromEnvironment(
+    'MANGO_SHARE_URL',
+    defaultValue: 'https://mangobroker.com.ar/?utm_source=app_share',
+  );
+
   /// Headers por defecto de todos los clientes HTTP. El
   /// `ngrok-skip-browser-warning` evita la página interstitial de aviso que
   /// ngrok free intercala a clientes "tipo browser" (rompería el parseo JSON);

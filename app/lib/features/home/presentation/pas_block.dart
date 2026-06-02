@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/mango_colors.dart';
@@ -95,22 +96,46 @@ class PasBlock extends StatelessWidget {
                   label: 'Llamar',
                   icon: Icons.call_rounded,
                   variant: MangoButtonVariant.outline,
-                  height: 44,
+                  height: 48,
                   onTap: _call,
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: MangoButton(
-                  label: 'WhatsApp',
-                  icon: Icons.chat_rounded,
-                  height: 44,
-                  onTap: _whatsapp,
-                ),
-              ),
+              const SizedBox(width: 10),
+              _WhatsappButton(onTap: _whatsapp),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Botón circular de WhatsApp — mismo tamaño y tratamiento que el botón SOS del
+/// bottom nav (círculo de 48, mango en lugar de rojo).
+class _WhatsappButton extends StatelessWidget {
+  const _WhatsappButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Material(
+      color: c.mango,
+      shape: const CircleBorder(),
+      elevation: 4,
+      shadowColor: c.mango.withValues(alpha: 0.5),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: const SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: FaIcon(FontAwesomeIcons.whatsapp,
+                color: Colors.white, size: 24),
+          ),
+        ),
       ),
     );
   }

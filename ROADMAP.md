@@ -1,7 +1,7 @@
 # MANGO App — Roadmap de implementación
 
 > Estado de avance por fase. **Es la fuente de verdad de "dónde estamos".**
-> El contrato de comportamiento es [`docs/mango-app-specs-v2.md`](docs/mango-app-specs-v2.md). Este archivo trackea ejecución, no decisiones de producto.
+> El contrato de comportamiento es [`docs/mango-app-specs-v3.md`](docs/mango-app-specs-v3.md). Este archivo trackea ejecución, no decisiones de producto.
 >
 > **Al terminar cada fase:** marcarla ✅, completar fecha y commits/PRs clave, y anotar cualquier desvío respecto a la spec.
 
@@ -22,8 +22,9 @@
 | 6 | Tuve un Siniestro | ✅ — E2E verificado en device (POST llegó al backend) |
 | 7 | Necesito Ayuda | ✅ — E2E verificado en device · WhatsApp dispatch = deuda |
 | 8 | Recordatorios | ❌ — descartada (redundante con recordatorios nativos del SO) |
-| 9 | Vehículo Compartido | ✅ — código completo · pendiente verificación E2E en device |
+| 9 | Vehículo Compartido | ✅ — E2E verificado en device (2026-06-01) |
 | 10 | Des-mockeo / preparación API real | 🚧 — seam de Customer hecho · resto bloqueado por APIs reales |
+| 11 | Compartir MANGO (feature 4.7) | 🚧 — card al pie del Home + share sheet nativo (Flutter listo, falta verificar en device + borrar stub referidos backend) |
 
 ### Backend mock disponible para consumo (al cierre de Fase 2)
 
@@ -74,7 +75,7 @@ Para activar tu identidad real como PAS + cliente en seed:
 ```env
 MANGO_DEV_PAS_EMAIL=andresrom@gmail.com
 MANGO_DEV_PAS_NAME=Andrés Romero
-MANGO_DEV_PAS_MATRICULA=88.241
+MANGO_DEV_PAS_MATRICULA=97072
 MANGO_DEV_PAS_PHONE=+5491100000000
 
 MANGO_DEV_CUSTOMER_EMAIL=andresrom@gmail.com
@@ -561,7 +562,7 @@ no hacen falta App Links / Universal Links verificados).
 
 ### Pendiente (no bloqueante)
 
-- **Verificación E2E en device** (los dos lados: titular invita/comparte/revoca; invitado ve/quita).
+- ✅ **Verificación E2E en device — HECHA (2026-06-01).** Los dos lados confirmados por el usuario en device: titular invita/comparte/revoca; invitado ve/quita.
 - ✅ **Resolución de PAS en Siniestro — RESUELTO (commit aparte).** Prelación implementada en `SiniestroController::resolvePas`: **1) tu PAS · 2) PAS del titular del vehículo compartido (mayor `sum_asegurada`, ahora con criterio `accessible()` — funciona sin `accepted_at`) · 3) default `config('mango.default_pas_email')` ← `MANGO_DEFAULT_PAS_EMAIL`**. El `422 NO_PAS_ASSIGNED` solo dispara si tampoco hay default. Nuevo `config/mango.php` + env documentada en `.env.example`. 6 tests Siniestro verdes (incl. tier 2 pendiente sin aceptar + caída al default), PHPStan 0.
 
 **Fecha:** 2026-05-31 · **Commits:** mango-mobile `3a3b9ca` (Flutter) · workflow-assistant `d3c4620` (backend Fase 9 + Siniestro + des-mockeo) · spec/roadmap `dcde120`. **Desvíos:** ver arriba.
@@ -588,11 +589,71 @@ tener la WhatsApp Business API y la API de datos de pas-web/aseguradoras.
 
 ### Housekeeping menor 🔧
 
-- [ ] **Referidos** (`ReferidosController`) — stub completo, feature 4.7 postergado. Sale cuando se retome 4.7.
+- [ ] **Referidos** (`ReferidosController` + ruta `GET /referidos/link`) — **eliminar**. El stub se creó para el modelo viejo de referidos con link único; la 4.7 nueva ("Compartir MANGO", spec v3.0) es client-only y **no usa backend**. Borrar controller + ruta al implementar Fase 11.
 - [ ] **Códigos de error snake_case de Fase 1** (`invalid_firebase_token`, `apple_relay_email`) → uniformar a SCREAMING_SNAKE_CASE (la app ya los consume; coordinar el cambio con Flutter).
 - [ ] **Refactor "Customer → Lead"** (~50 referencias en el chat de cotización) — su propia mini-fase, ya anotado desde Fase 2.
 
 **Fecha:** 2026-05-31 (seam de Customer + PAS default) · **Commits:** workflow-assistant `d3c4620` (incluido en el commit de backend de Fase 9). · **Desvíos:** —
+
+---
+
+## Fase 11 — Compartir MANGO (feature 4.7)  🚧
+
+Crecimiento de boca en boca, **sin programa de afiliación**. Reemplaza la antigua
+"Gamificación y Referidos" (descartada definitivamente). Spec autoritativa:
+[`docs/mango-app-specs-v3.md`](docs/mango-app-specs-v3.md) §4.7.
+
+**Principio:** la app no fabrica el momento de recomendación (no dispara mensajes
+post-siniestro/alerta/nada) — solo está lista y sin fricción cuando el cliente
+quiere correr la voz. El momento real es offline.
+
+### Backend — N/A
+
+- Feature **100% client-side**. No hay endpoint. Al implementar: **borrar** el
+  `ReferidosController` + la ruta `GET /referidos/link` (stub del modelo viejo,
+  ver Fase 10 → Housekeeping).
+
+### Flutter (app/) — ✅ (falta verificación en device)
+
+- [x] **Card al pie del feed de Home** — último ítem, después de pólizas propias y
+  "Compartidos conmigo". No banner fijo, no popup, no interrumpe; se llega
+  scrolleando. Copy canónico de la card (§4.7): título **"Pasá el dato"** + cuerpo
+  + CTA **"Compartir"** (ícono share). `ShareMangoCard` reusa el atom `MangoCard` +
+  `MangoButton` (tap en la card o en el botón disparan el mismo share). También hay
+  un botón **"Compartir"** en Perfil (mismo share, vía `ShareMangoCard.share()`).
+- [x] **Acción:** abre el **share sheet nativo** (`share_plus`, ya en el proyecto
+  desde Fase 7) con el **mensaje por defecto fijo** (sin campo de edición en la
+  app). Texto canónico de §4.7 en `ShareMangoCard.shareMessage`.
+- [x] **Link con UTM genérico** (`?utm_source=app_share`) — `EnvConfig.appShareUrl`,
+  sobreescribible con `--dart-define=MANGO_SHARE_URL=...`. **Dominio placeholder**
+  (`mangobroker.com.ar`) hasta decidir el definitivo (ver [[project-bundle-id]]).
+  Medición **agregada** por canal; no identifica al que comparte ni al destinatario.
+- [x] Tests: `share_mango_card_test` (copy canónico + CTA + el mensaje lleva el
+  link con UTM, en primera persona) + assert en el smoke de Home (la card cierra
+  el feed). Suite total **103/103**, `flutter analyze` limpio.
+
+### Pendiente
+
+- [ ] **Verificación E2E en device** — abrir el share sheet nativo y confirmar que
+  el mensaje + link salen bien (sin commitear hasta el OK del usuario, [[feedback-verify-on-device-before-commit]]).
+- [ ] **Backend housekeeping (workflow-assistant):** borrar `ReferidosController` +
+  ruta `GET /referidos/link` (stub del modelo viejo de referidos; la 4.7 es
+  100% client-side y la app ya no lo consume — verificado: 0 refs en Flutter).
+  Ver Fase 10 → Housekeeping.
+
+### Notas de producto (del spec, no perder de vista)
+
+- **Arrancar abajo a propósito:** es más fácil subir la card que bajarla. Si la
+  medición muestra descubrimiento nulo, se promueve a banner superior (riesgo
+  asumido por producto). No arrancar arriba.
+- **Reality check:** feature **multiplicador** del boca en boca, no su motor. Si
+  no llegamos rápido a las 1.000 pólizas, revisar producto y canales — **no**
+  reintroducir gamificación.
+- **Sin recompensas** (§4.7): pagar al cliente por referir probablemente roce
+  normativa SSN sobre comisiones a no-matriculados. Verificar con la matrícula del
+  PAS antes de cualquier futura excepción.
+
+**Fecha:** — · **Commits:** — · **Desvíos:** —
 
 ---
 
@@ -602,7 +663,8 @@ Discusión de UX sobre el bottom nav posterior a la Fase 5. Estado:
 
 - [x] **Perfil sale del bottom nav** (2026-05-30). Ahora se abre como **pantalla full (push)** desde el avatar de Firebase en el header de Inicio. La barra quedó en **4 tabs**: Inicio · Documentos · Siniestro · Alertas. Se expuso en Perfil el **toggle de tema dark/light** que antes solo vivía en la Style Gallery. Fix relacionado: `ProfileScreen` y `AlertasConfigScreen` ahora llevan su propio `MangoScaffold` — al salir del `StatefulShellRoute` perdían el ancestro `Material`, lo que rompía el `Switch` de la config de Alertas (`No Material widget found`). `flutter analyze` limpio, suite 78/78 verde. **Commits:** _(sin commitear aún)_.
 - [x] **Necesito Ayuda al centro del bottom nav** (2026-05-31, Fase 7) — botón central rojo de emergencia en `MangoBottomNav`, cableado a `/ayuda`. La barra queda Inicio·Documentos · **[SOS]** · Siniestro·Alertas.
-- [ ] **Gamificación** — en pausa hasta tener el/los juegos. Idea tentativa (no cerrada): card al final del feed de Inicio, sin ocupar slot de barra. Descartado: mover Alertas a Inicio para liberarle el slot.
+- [x] **Rediseño del Home** (2026-06-02) — se probó una "v2" detrás de un toggle y se adoptó como definitiva (toggle eliminado). Cambios: logo del header más grande (48.4), **se quitó la `EmergencyBar` superior** (Siniestro/Ayuda quedan en el bottom nav: tab Siniestro + botón central SOS), **cards de póliza colapsadas por defecto**, botón "Compartir" angosto. En **Tu Productor** el CTA de WhatsApp pasó de barra naranja a **círculo mango** (igual tamaño que el SOS) con el logo real de WhatsApp (`font_awesome_flutter`); "Llamar" queda como acción primaria. Splash con el logo a todo el ancho (−20px por lado, `MangoLogo` ganó parámetro `width`).
+- [x] **Compartir MANGO (ex "Gamificación")** — resuelto en spec v3.0 (2026-06-01). La gamificación se **descartó definitivamente**; la 4.7 es una **card al final del feed de Inicio** (no ocupa slot de barra) que abre el share sheet nativo. Implementación en Fase 11. Descartado: mover Alertas a Inicio para liberarle el slot.
 
 ---
 
@@ -631,7 +693,7 @@ vuelve a LAN).
 
 ## Fuera de scope (fase futura)
 
-- Gamificación y Referidos (spec 4.7) — postergado
+- **Gamificación y referidos con recompensas/tracking — descartado definitivamente** (spec v3.0 §6). Reemplazado por "Compartir MANGO" (feature 4.7 activo, Fase 11).
 - Formulario nativo de documentación de siniestro (reemplazo del Google Form)
 - **Recordatorios (feature 4.5 completo) — descartado**: redundante con los recordatorios nativos del SO (ver Fase 8). Incluye tanto los configurables (Fase 1) como los automáticos vía API de aseguradoras (Fase 2).
 - Revisión de renovación ya emitida (depende de APIs)

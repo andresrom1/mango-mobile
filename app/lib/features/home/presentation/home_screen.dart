@@ -14,6 +14,7 @@ import '../domain/poliza.dart';
 import '../domain/shared_risk.dart';
 import 'pas_block.dart';
 import 'policy_card.dart';
+import 'share_mango_card.dart';
 import 'shared_risk_card.dart';
 
 /// Pantalla principal — stack de pólizas + bloque PAS + cuenta compartida.
@@ -61,7 +62,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const MangoLogo(height: 22),
+              const MangoLogo(height: 48.4),
               Row(
                 children: [
                   CircleIcon(
@@ -75,10 +76,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               ),
             ],
           ),
-        ),
-        EmergencyBar(
-          onSiniestro: () => context.go('/siniestro'),
-          onAyuda: () => context.push('/ayuda'),
         ),
         Expanded(
           child: async.when(
@@ -151,11 +148,8 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
   @override
   void initState() {
     super.initState();
+    // Todas las cards arrancan colapsadas; se expanden al tocarlas.
     _expanded = {};
-    // Primera card propia expandida por defecto (spec v2 §3).
-    if (widget.bundle.polizasPropias.isNotEmpty) {
-      _expanded.add('p:${widget.bundle.polizasPropias.first.id}');
-    }
   }
 
   void _toggle(String key) {
@@ -262,6 +256,10 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
               const SizedBox(height: 12),
           ],
         ],
+        // Último ítem del feed: "Compartir MANGO" (spec v3.0 §4.7). Se llega
+        // scrolleando, no interrumpe. Arrancar abajo a propósito.
+        const SizedBox(height: 28),
+        const ShareMangoCard(fullWidth: false),
       ],
     );
   }

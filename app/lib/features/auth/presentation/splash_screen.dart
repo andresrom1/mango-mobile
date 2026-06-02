@@ -17,7 +17,8 @@ class SplashScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const MangoLogo(height: 32),
+            // Logo a todo el ancho menos 20px de cada lado.
+            MangoLogo(width: MediaQuery.sizeOf(context).width - 40),
             const SizedBox(height: 40),
             SizedBox(
               width: 24,

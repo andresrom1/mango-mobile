@@ -34,7 +34,22 @@ void main() {
     expect(find.text('Honda Civic 2022', skipOffstage: false), findsOneWidget);
     expect(find.textContaining('Tomás Iglesias', skipOffstage: false),
         findsOneWidget);
+
+    // Las cards arrancan colapsadas: la suma asegurada vive en el body, así que
+    // se ve recién al expandir. Tocamos la primera card para abrirla.
+    await tester.tap(find.text('Toyota Corolla 2021'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('14.200.000', skipOffstage: false), findsOneWidget);
+
+    // "Compartir MANGO" cierra el feed (spec v3.0 §4.7). Es el último ítem del
+    // ListView lazy, así que hay que scrollear hasta él para materializarlo.
+    final shareCard = find.text('Pasá el dato');
+    await tester.scrollUntilVisible(
+      shareCard,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(shareCard, findsOneWidget);
   });
 }
 

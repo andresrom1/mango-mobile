@@ -5,17 +5,24 @@ import 'package:flutter_svg/flutter_svg.dart';
 /// (texto claro) en tema oscuro y la light (texto oscuro) en tema claro.
 /// Los SVG son autocontenidos (texto convertido a paths) → no dependen de fuentes.
 class MangoLogo extends StatelessWidget {
-  const MangoLogo({super.key, this.height = 24});
+  const MangoLogo({super.key, this.height, this.width});
 
-  /// Alto del lockup; el ancho se deriva del viewBox (~3:1).
-  final double height;
+  /// Alto del lockup; el ancho se deriva del viewBox (~3:1) si no se da [width].
+  final double? height;
+
+  /// Ancho del lockup; el alto se deriva del viewBox si no se da [height].
+  /// Útil para que el logo ocupe el ancho disponible (ej. splash).
+  final double? width;
 
   @override
   Widget build(BuildContext context) {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
     final String asset =
         dark ? 'assets/brand/mango-logo-dark.svg' : 'assets/brand/mango-logo-light.svg';
-    return SvgPicture.asset(asset, height: height, semanticsLabel: 'MANGO');
+    // Default histórico de 24 de alto solo si no se especifica ninguna dimensión.
+    final double? h = (height == null && width == null) ? 24 : height;
+    return SvgPicture.asset(asset,
+        height: h, width: width, semanticsLabel: 'MANGO');
   }
 }
 
