@@ -22,9 +22,9 @@ class ShareMangoCard extends StatelessWidget {
   /// Mensaje por defecto **fijo** que se comparte (al amigo — sobre la
   /// experiencia, no sobre MANGO). El link lleva el UTM genérico de canal.
   static String get shareMessage =>
-      'Tengo el seguro del auto en MANGO. Coticé en minutos y, cuando lo '
-      'necesito, hablo con un productor de verdad, no con un 0800. Me avisa si '
-      'se viene el granizo y tengo los papeles del auto siempre a mano. '
+      'Tengo mi auto asegurado en MANGO. Coticé en minutos y, cuando lo '
+      'necesito, hablo con un productor de verdad, no con un 0800. La App me avisa si '
+      'se hay tormenta y tengo los papeles del auto siempre a mano. '
       'Te paso la app por si te sirve: ${EnvConfig.appShareUrl}';
 
   /// Abre el share sheet nativo con el mensaje fijo. Compartido entre la card

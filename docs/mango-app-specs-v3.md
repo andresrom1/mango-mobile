@@ -1,8 +1,14 @@
 # Mango App — Especificaciones de Implementación
-**Versión:** 2.1
+**Versión:** 3.0
 **Estado:** Aprobada para desarrollo
-**Última actualización:** Mayo 2026
-**Basada en:** v1.5 + sesión de diseño técnico Mayo 2026
+**Última actualización:** 2026-06-01
+**Basada en:** v1.5 + sesión de diseño técnico Mayo 2026 + reconciliación Fase 9 (v2.1)
+
+> **Este documento reemplaza a `mango-app-specs-v2.md`** (retirado). Es el contrato de comportamiento autoritativo. Si el diseño o v1.5 lo contradicen, gana este.
+
+> **Qué cambió en v3.0 (estrategia de crecimiento — 2026-06-01):**
+> - **4.7 dejó de ser "Gamificación y Referidos" (postergada) y pasó a "Compartir MANGO" (implementable).** Se descarta **definitivamente** toda la gamificación (puntos, niveles, rankings, badges, minijuegos) y todo esquema de recompensas/tracking por referir. En su lugar, un único feature de bajo riesgo: una **card al pie del feed de Home** que abre el **share sheet nativo** con un mensaje por defecto **fijo** y un link con **UTM genérico** (`?utm_source=app_share`) para medición agregada. Sin backend (no hay endpoint `/referidos/link`). Ver §4.7.
+> - Reconciliación de referencias internas a esa decisión: índice, tabla de API (se retira `/referidos/link`), Decisiones Descartadas (gamificación pasa de "postergada" a "descartada") y Features a Futuro (se quita la fila de gamificación).
 
 > **Qué cambió en v2.1 (reconciliación con lo implementado — Fase 9):**
 > - **4.6 renombrado en UI a "Vehículo Compartido"** (la cuenta es individual; lo que se comparte es el auto). El código sigue `shared_risk`.
@@ -20,7 +26,7 @@
 > - Feature 4.3 (Necesito Ayuda): contactos de emergencia se almacenan en backend. `tracking_url` se devuelve al cliente para compartir manualmente.
 > - Feature 4.6: `shared_risk` en código (en v2.1 el nombre de UI pasó a "Vehículo Compartido", ver nota de arriba). Un usuario puede ser titular y conductor adicional simultáneamente.
 > - Home: cards ordenadas por `sum_asegurada` descendente. Primera card expandida.
-> - Gamificación (4.7): postergada a fase futura de desarrollo.
+> - Gamificación (4.7): postergada a fase futura de desarrollo. **(Reemplazado en v3.0: ver arriba — gamificación descartada, 4.7 pasa a "Compartir MANGO".)**
 > - API: prefijo `/api/mobile/v1/` en workflow-assistant.
 
 ---
@@ -37,7 +43,7 @@
    - [4.4 Alertas Meteorológicas](#44-alertas-meteorológicas)
    - [4.5 Recordatorios](#45-recordatorios)
    - [4.6 Vehículo Compartido](#46-vehículo-compartido)
-   - [4.7 Gamificación y Referidos](#47-gamificación-y-referidos)
+   - [4.7 Compartir MANGO](#47-compartir-mango-crecimiento-orgánico)
 5. [API Mobile — Contratos](#5-api-mobile--contratos)
 6. [Decisiones Descartadas](#6-decisiones-descartadas)
 7. [Features a Futuro](#7-features-a-futuro)
@@ -533,11 +539,80 @@ La llave de acceso es el **email verificado por OAuth** (mismo modelo que el lin
 
 ---
 
-### 4.7 Gamificación y Referidos
+### 4.7 Compartir MANGO (crecimiento orgánico)
 
-**Estado:** postergado a una fase futura de desarrollo. No se implementa en esta versión.
+**Estado:** Implementable. Reemplaza la antigua "Gamificación y Referidos".
 
-La especificación completa está documentada en v1.5 sección 4.7 para referencia cuando se retome.
+**Naturaleza:** crecimiento de boca en boca, sin programa de afiliación.
+
+**Principio:** si el producto es bueno, se comparte solo. La app no fabrica el
+momento de recomendación (no dispara mensajes post-siniestro, post-alerta ni
+post-nada) — solo está lista y sin fricción cuando el cliente, por su cuenta,
+quiere correr la voz. El momento real de recomendación es offline (un asado, un
+chat de WhatsApp); el trabajo de la app es no estorbar cuando llega.
+
+#### Qué NO se hace (descartado)
+- Gamificación: puntos, niveles, rankings, badges, minijuegos.
+- Recompensas de cualquier tipo (material o simbólica) por referir.
+- Tracking de quién comparte, con quién, o cuántas veces.
+- Campo de edición del mensaje dentro de la app.
+- Mensajes automáticos disparados por un evento (siniestro, alerta, etc.).
+- Hook con culpa ("ayudanos o no podemos sostener esto").
+
+> Pagar al cliente por referir, además de volver transaccional la relación,
+> probablemente roce normativa de la SSN sobre comisiones a no-matriculados.
+> **A verificar con la matrícula del PAS antes de cualquier futura excepción.**
+> El "sin recompensas" es, con alta probabilidad, también el camino limpio.
+
+#### Qué SÍ se hace
+**Una card al pie del feed del Home** (después de las cards de póliza y de
+"Compartidos conmigo"). No es banner fijo arriba, no es popup, no interrumpe.
+Se llega scrolleando.
+
+- **Ubicación:** último ítem del feed de Home. Decisión deliberada: es más fácil
+  subirla que bajarla. Si la medición agregada muestra descubrimiento nulo, se
+  promueve a banner superior (riesgo asumido por producto). Arrancar abajo.
+- **Acción:** abre el **share sheet nativo** del SO (`share_plus`, ya en el
+  proyecto desde Fase 7). El usuario elige el canal (WhatsApp, Telegram, mail…).
+- **Mensaje:** texto por defecto **fijo** (sin campo de edición en la app). Nota:
+  el usuario igual puede retocarlo dentro de WhatsApp antes de enviar (suele
+  anteponer un "che, esta es la app que te comenté") — comportamiento esperado y
+  aceptado, no se intenta impedir.
+- **Link:** URL pública de la app con **UTM genérico** (`?utm_source=app_share`).
+  Permite ver en **agregado** cuántas instalaciones vienen del share. No
+  identifica al que compartió ni al destinatario: es medición de canal, no
+  vigilancia.
+
+#### Copys canónicos (defaults)
+
+**Card (al usuario — por qué tocar):**
+> **Pasá el dato**
+> MANGO es nuevo y crece de boca en boca. Si te está cuidando bien, contale a
+> quien quieras.
+
+CTA: **Compartir MANGO**
+
+**Mensaje compartido (al amigo — sobre su experiencia, no sobre MANGO):**
+> *"Tengo el seguro del auto en MANGO. Coticé en minutos y, cuando lo necesito,
+> hablo con un productor de verdad, no con un 0800. Me avisa si se viene el
+> granizo y tengo los papeles del auto siempre a mano. Te paso la app por si te
+> sirve: [link]"*
+
+Rationale: primera persona, dolor del que recibe, sin precio, sin nombrar
+competidores (contraste de modelo, permitido por el brandbook), y apoyado en los
+tres features de tranquilidad diaria (meteo, papeles, productor real) que son lo
+que de verdad se cuenta solo.
+
+#### Reality check (registrado a propósito)
+Este feature es **multiplicador** del boca en boca, no su motor. En una categoría
+de baja frecuencia, los botones de compartir convierten poco aun con buen
+producto. Las primeras mil pólizas salen de la cartera del PAS, del contenido del
+brandbook y del boca en boca offline. Si no llegamos rápido, revisar producto y
+canales — **no** reintroducir gamificación.
+
+#### Medición
+- Solo métrica agregada vía UTM (instalaciones con `utm_source=app_share`).
+- Sin eventos por usuario asociados al share.
 
 ---
 
@@ -584,11 +659,9 @@ Todas las rutas usan el prefijo `/api/mobile/v1/`. El prefijo completo incluye e
 | `DELETE` | `/shared-risks/{polizaId}/{conductorId}` | Sanctum | El **titular** revoca el acceso de un conductor |
 | `DELETE` | `/shared-risks/mias/{riskId}` | Sanctum | El **invitado** se desacopla a sí mismo ("Quitar vehículo") |
 
-### Referidos (postergado — reservado para futura implementación)
+### Compartir MANGO (4.7)
 
-| Método | Ruta | Auth | Descripción |
-|--------|------|------|-------------|
-| `GET` | `/referidos/link` | Sanctum | Link único del usuario |
+**No usa backend.** El feature es 100% client-side: una card en el Home que abre el share sheet nativo con un mensaje fijo y un link público con UTM genérico (`?utm_source=app_share`). No hay endpoint `/referidos/link` ni ningún otro — se retiró junto con el modelo de referidos con tracking (ver §4.7). La medición es agregada vía el UTM, fuera de la API mobile.
 
 ### Contratos de respuesta principales
 
@@ -695,7 +768,7 @@ Conserva todas las entradas de v1.5, más las siguientes agregadas en v2.0:
 | Dispatch automático de WhatsApp al abrir pantalla de Siniestro | Spamea al PAS si el cliente abre la pantalla por error o para leer instrucciones. Reemplazado por slider de confirmación intencional. |
 | Contactos de emergencia almacenados solo localmente | El backend necesita conocer los contactos para dispatchar los WhatsApp en el momento del evento. Viven en el backend. |
 | Botón "Tuve un Siniestro" contextual a una póliza específica | Agrega fricción innecesaria. El PAS es único por cliente. El botón es global. |
-| Gamificación en esta fase de desarrollo | Postergado. La especificación está completa en v1.5 sección 4.7 para cuando se retome. |
+| Gamificación y referidos con recompensas/tracking (puntos, niveles, rankings, badges, minijuegos, vouchers, tracking de quién invitó a quién) | (2026-06-01, v3.0) Descartado **definitivamente**, no postergado. Vuelve transaccional una relación que debe ser de confianza y pagar al cliente por referir probablemente roce normativa SSN sobre comisiones a no-matriculados. Reemplazado por "Compartir MANGO" (§4.7): share sheet nativo, sin recompensas, sin tracking individual. La spec histórica de gamificación queda en v1.5 §4.7 como registro. |
 | Centro de Ayuda con avatares IA | Contradice la propuesta de valor: el PAS es el canal de consulta. |
 | Cotizador de nuevos riesgos en MVP | Requiere rediseño conceptual. Fase posterior. |
 | QR físico de emergencia en el auto | Riesgo de seguridad (entradera). |
@@ -721,7 +794,6 @@ Conserva todas las entradas de v1.5, más las siguientes agregadas en v2.0:
 
 | Feature | Descripción | Motivo de postergación |
 |---------|-------------|------------------------|
-| Gamificación y Referidos (4.7) | Programa de referidos + minijuego HTML5. Especificación completa en v1.5 sección 4.7. | Postergado a fase futura de desarrollo. No hay fecha definida. |
 | Formulario nativo de siniestro | Carga de fotos, datos del tercero y descripción del hecho — pantalla integrada en la app. | Fase 2 del feature 4.2. Se implementa una vez validado el flujo básico. Reemplaza al Google Form de Fase 1. |
 | Carga centralizada de pólizas desde panel de administración | El admin de MANGO carga la póliza o llega automáticamente vía API de aseguradora. | Costoso. La autogestión del cliente cubre el caso sin cuello de botella. Se revisa con volumen. |
 | Sincronización de documentación con backend | Verificación de versiones, descarga bajo demanda, detección de pólizas vencidas desde el servidor. | Complejidad alta para el valor que aporta en esta fase. |
@@ -732,4 +804,4 @@ Conserva todas las entradas de v1.5, más las siguientes agregadas en v2.0:
 ---
 
 *Documento vivo — se actualiza a medida que avanza la definición del producto.*
-*v2.0 consolida las decisiones de la sesión de diseño técnico de Mayo 2026.*
+*v2.0 consolidó la sesión de diseño técnico de Mayo 2026; v2.1 reconcilió la Fase 9; v3.0 (2026-06-01) descartó la gamificación y definió "Compartir MANGO" (§4.7).*

@@ -12,7 +12,7 @@ This is the **pre-development workspace** for the MANGO Flutter mobile app — a
 - `scripts/` — Python/PHP exploration scripts used to reverse-engineer the SMN weather API
 - No buildable source yet
 
-The Flutter app is yet to be created. **Planning is complete.** The authoritative behavior contract is [`docs/mango-app-specs-v2.md`](docs/mango-app-specs-v2.md) — read it in full before writing code. Implementation starts at **Fase 0** (Flutter scaffolding + design system); the phase plan is summarized in that spec. [`docs/CLAUDE_CODE_KICKOFF.md`](docs/CLAUDE_CODE_KICKOFF.md) holds the original framing but v2 supersedes it where they differ.
+The Flutter app is yet to be created. **Planning is complete.** The authoritative behavior contract is [`docs/mango-app-specs-v3.md`](docs/mango-app-specs-v3.md) — read it in full before writing code. Implementation starts at **Fase 0** (Flutter scaffolding + design system); the phase plan is summarized in that spec. [`docs/CLAUDE_CODE_KICKOFF.md`](docs/CLAUDE_CODE_KICKOFF.md) holds the original framing but v3 supersedes it where they differ.
 
 ## Progress tracking — update after every phase
 
@@ -24,8 +24,8 @@ The Flutter app is yet to be created. **Planning is complete.** The authoritativ
 
 | File | What it is |
 |------|-----------|
-| [`docs/mango-app-specs-v2.md`](docs/mango-app-specs-v2.md) | **Primary spec (v2.0) — authoritative behavior contract.** Confirmed stack, auth/identity-linking model, one-PAS-per-client, redesigned Siniestro flow, FCM sync model, API contracts (`/api/mobile/v1/`), decisiones descartadas, roadmap. **If the design or v1.5 contradicts this, v2 wins.** |
-| [`docs/mango-app-specs-v1.md`](docs/mango-app-specs-v1.md) | Superseded spec (v1.5). Kept for historical traceability. Read v2 instead; consult v1.5 only for rationale behind discarded decisions. |
+| [`docs/mango-app-specs-v3.md`](docs/mango-app-specs-v3.md) | **Primary spec (v3.0) — authoritative behavior contract.** Confirmed stack, auth/identity-linking model, one-PAS-per-client, redesigned Siniestro flow, FCM sync model, API contracts (`/api/mobile/v1/`), feature 4.7 "Compartir MANGO", decisiones descartadas, roadmap. **If the design or v1.5 contradicts this, v3 wins.** Replaces the retired v2.0/v2.1. |
+| [`docs/mango-app-specs-v1.md`](docs/mango-app-specs-v1.md) | Superseded spec (v1.5). Kept for historical traceability. Read v3 instead; consult v1.5 only for rationale behind discarded decisions. |
 | [`docs/smn_api_docs.md`](docs/smn_api_docs.md) | SMN API reverse-engineering (v2.0). The only authoritative source for weather endpoints. Never invent SMN endpoints. |
 | [`docs/mango-mobile/README.md`](docs/mango-mobile/README.md) | Instructions for reading the Claude Design handoff bundle. |
 | [`docs/mango-mobile/project/Mango App.html`](docs/mango-mobile/project/Mango%20App.html) | Primary design prototype — read it completely before implementing screens. |
@@ -152,7 +152,7 @@ These come from the spec and must never be violated:
 
 ## What NOT to build (Decisiones Descartadas)
 
-Before proposing any feature, check `docs/mango-app-specs-v2.md` section 6. Confirmed exclusions:
+Before proposing any feature, check `docs/mango-app-specs-v3.md` section 6. Confirmed exclusions:
 
 - AI help center / avatar chatbot
 - Insurance quoter in MVP
@@ -164,6 +164,7 @@ Before proposing any feature, check `docs/mango-app-specs-v2.md` section 6. Conf
 - Car service reminder
 - "Compartir mi auto" / "Le presto mi auto" modes
 - Structured request forms to PAS
+- Gamification + referrals with rewards/tracking (points, levels, rankings, badges, minigames, vouchers). **Discarded for good** (not postponed) — feature 4.7 is "Compartir MANGO": native share sheet, no rewards, no per-user tracking. See spec §4.7.
 
 ---
 

@@ -10,7 +10,7 @@
   - `mango-mobile/app/` — app Flutter (Riverpod + go_router, NOIR dark-first)
   - `workflow-assistant/` — backend Laravel 13 (Sanctum + kreait/firebase-php)
 - **Fase 1 ya está codificada y commiteada en ambos repos** (`9dea5e7` Flutter, `969e38e` backend). Falta solo la configuración de Firebase y la prueba real.
-- Spec autoritativa: [`docs/mango-app-specs-v2.md`](mango-app-specs-v2.md). Estado por fase: [`ROADMAP.md`](../ROADMAP.md). **Al terminar todo, marcar Fase 1 ✅ en el roadmap.**
+- Spec autoritativa: [`docs/mango-app-specs-v3.md`](mango-app-specs-v3.md). Estado por fase: [`ROADMAP.md`](../ROADMAP.md). **Al terminar todo, marcar Fase 1 ✅ en el roadmap.**
 - Decisiones de identidad ya tomadas (no re-discutir):
   - **Vinculación = DNI + email verificado por OAuth** contra tabla `customers`. Sin OTP WhatsApp, sin input manual de email.
   - **Apple "Ocultar mi correo" se rechaza** (necesita email real). El backend devuelve `422` con `code: apple_relay_email`, la app la muestra como `AuthException(appleRelayEmail)`.
@@ -201,7 +201,7 @@ docs(roadmap): cerrar Fase 1 ✅ — auth OAuth + linking funcionando end-to-end
 | Archivo | Rol |
 |---|---|
 | `mango-mobile/ROADMAP.md` | Estado de fases (fuente de verdad de "dónde estamos") |
-| `mango-mobile/docs/mango-app-specs-v2.md` | Contrato de comportamiento autoritativo |
+| `mango-mobile/docs/mango-app-specs-v3.md` | Contrato de comportamiento autoritativo |
 | `mango-mobile/CLAUDE.md` | Guidelines del repo Flutter |
 | `mango-mobile/app/lib/features/auth/` | Toda la lógica de auth Flutter |
 | `mango-mobile/app/lib/core/network/dio_client.dart` | Interceptor con refresh-on-401 |

@@ -241,8 +241,8 @@ class _ActionsPanel extends StatelessWidget {
         _ActionTile(
           icon: Icons.check_circle_outline_rounded,
           accent: c.ok,
-          title: 'Estoy bien',
-          subtitle: 'Avisamos a tus contactos dónde estás. Sin seguimiento.',
+          title: 'Estoy bien, pero pasó algo',
+          subtitle: 'Enviamos a tu ubicación a tus contactos.',
           onTap: data.hasContacts ? onImBien : null,
         ),
         _ActionTile(
@@ -250,8 +250,7 @@ class _ActionsPanel extends StatelessWidget {
           accent: c.mango,
           title: 'Necesito que vengan',
           subtitle:
-              'Compartís tu ubicación en tiempo real con tus contactos hasta '
-              'que la cortes vos (máximo 4 horas).',
+              'Compartí tu ubicación en tiempo real con tus contactos.',
           onTap: data.hasContacts ? onStartSharing : null,
         ),
         const SizedBox(height: 12),
@@ -301,8 +300,7 @@ class _SharingPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Tus contactos pueden seguir dónde estás en tiempo real. Se actualiza '
-            'cada 2 minutos y se corta solo a las 4 horas, o cuando lo frenes vos.',
+            'Tus contactos pueden ver dónde estás en tiempo real.',
             style: TextStyle(
               fontFamily: MangoFonts.ui,
               fontSize: 13.5,
@@ -507,7 +505,7 @@ class _NoContactsWarning extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Sin contactos no podemos avisarle a nadie. Agregá hasta 3.',
+            'Agregá contactos de confianza para que podamos avisarles en caso de emergencia.',
             style: TextStyle(
               fontFamily: MangoFonts.ui,
               fontSize: 13,
