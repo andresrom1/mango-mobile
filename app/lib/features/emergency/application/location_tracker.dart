@@ -11,8 +11,10 @@ import 'location_tracker_handler.dart';
 /// foreground service con notificación persistente ("MANGO está compartiendo tu
 /// ubicación con tus contactos"); en iOS, background location modes.
 abstract final class LocationTracker {
-  /// Intervalo de actualización (spec: cada 2 min).
-  static const Duration interval = Duration(minutes: 2);
+  /// Intervalo de muestreo del GPS. El device junta varias muestras y las sube
+  /// en batch (~cada 40s); el backend las reproduce con offset para que el mapa
+  /// del contacto se mueva suave cada ~10s (mejora de cadencia §4.3).
+  static const Duration sampleInterval = Duration(seconds: 10);
 
   static const String _channelId = 'mango_location_sharing';
 
@@ -30,7 +32,7 @@ abstract final class LocationTracker {
       ),
       iosNotificationOptions: const IOSNotificationOptions(),
       foregroundTaskOptions: ForegroundTaskOptions(
-        eventAction: ForegroundTaskEventAction.repeat(interval.inMilliseconds),
+        eventAction: ForegroundTaskEventAction.repeat(sampleInterval.inMilliseconds),
         autoRunOnBoot: false,
         allowWakeLock: true,
         allowWifiLock: true,
