@@ -16,9 +16,15 @@ part 'claim_controller.g.dart';
 /// Controla el flujo de "Tuve un Siniestro" (spec v2 §4.2).
 ///
 /// Estado A → submitting → Estado B (lock 48hs) → Estado A automático al
-/// expirar. Si el backend no resuelve PAS (422 `NO_PAS_ASSIGNED`) o el usuario
-/// no tiene PAS en cache, mostramos Estado "sin PAS" con el copy de marca y
-/// sin slider; el botón 911 sigue visible en la pantalla.
+/// expirar.
+///
+/// Sin PAS: hay dos casos distintos.
+///  - **Proactivo** (build): si el Home no conoce ningún PAS, arrancamos en
+///    Estado "sin PAS" con el copy de marca y sin slider; el 911 sigue visible.
+///  - **Al avisar** (submit): si el Home conocía un PAS (Estado A con botón de
+///    llamada) pero el backend responde 422 `NO_PAS_ASSIGNED`, NO mutamos en
+///    silencio: nos quedamos en Estado A, mostramos el error y conservamos el
+///    botón "Llamar a {PAS}". Nunca fallar en silencio (regla del repo).
 @Riverpod(keepAlive: true)
 class ClaimController extends _$ClaimController {
   @override
@@ -60,14 +66,10 @@ class ClaimController extends _$ClaimController {
       }
       state = AsyncData(ClaimNotified(report: report));
     } on DioException catch (e) {
-      // 422 NO_PAS_ASSIGNED del backend: la cuenta no tiene PAS asignable.
-      if (e.response?.statusCode == 422) {
-        final body = e.response?.data;
-        if (body is Map && body['code'] == 'NO_PAS_ASSIGNED') {
-          state = const AsyncData(ClaimNoPas());
-          return;
-        }
-      }
+      // Cualquier fallo (incluido 422 NO_PAS_ASSIGNED) vuelve a Estado A con el
+      // error a la vista. NO mutamos a "sin PAS" en silencio: el aviso falló y
+      // el usuario tiene que enterarse, conservando el botón para llamar al PAS
+      // que el Home sí conoce.
       state = AsyncData(
         ClaimInitial(pas: current.pas, lastError: _humanError(e)),
       );
@@ -101,8 +103,16 @@ class ClaimController extends _$ClaimController {
   }
 
   String _humanError(DioException e) {
-    if (e.response?.statusCode == 429) {
+    final code = e.response?.statusCode;
+    if (code == 429) {
       return 'Esperá un momento antes de reintentar.';
+    }
+    if (code == 422) {
+      final body = e.response?.data;
+      if (body is Map && body['code'] == 'NO_PAS_ASSIGNED') {
+        return 'No pudimos avisar automáticamente a tu Productor. '
+            'Llamalo con el botón de abajo o, si es urgente, al 911.';
+      }
     }
     return 'No pudimos enviar el aviso. Probá de nuevo.';
   }
