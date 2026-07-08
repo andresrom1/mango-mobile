@@ -1,6 +1,9 @@
 # Firebase secrets
 secrets/
 
+# Keystore passwords (auxiliar de secrets/)
+secrets/keystore-password.txt
+
 # Claude Code — config local
 .claude/settings.local.json
 
