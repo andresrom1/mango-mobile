@@ -12,14 +12,23 @@ class ClaimReport {
   });
 
   final String pasName;
-  final String pasPhone;
+
+  /// Nullable: el backend deriva el teléfono del User del PAS, que en datos
+  /// reales puede no estar cargado (mismo criterio que [Pas.phone]). Si no
+  /// viene, Estado B no ofrece el botón de llamada — nunca inventamos un
+  /// teléfono ni crasheamos el parseo (regla "cero datos inventados").
+  final String? pasPhone;
   final DateTime notifiedAt;
 
   factory ClaimReport.fromJson(Map<String, dynamic> json) {
-    final pas = json['pas'] as Map<String, dynamic>;
+    // `pas` incompleto (sin phone, sin name) NO debe reventar el parseo: el
+    // aviso salió bien del lado del backend; la falta de datos es del registro
+    // del PAS, no un fallo del envío. Toleramos nulos igual que el modelo `Pas`
+    // del Home, para no caer en el catch genérico ("Algo se cortó").
+    final pas = json['pas'] as Map<String, dynamic>? ?? const {};
     return ClaimReport(
-      pasName: pas['name'] as String,
-      pasPhone: pas['phone'] as String,
+      pasName: pas['name'] as String? ?? '',
+      pasPhone: pas['phone'] as String?,
       notifiedAt: DateTime.parse(json['notified_at'] as String),
     );
   }

@@ -49,7 +49,7 @@ class ClaimLockStore {
 
     return ClaimReport(
       pasName: decoded['pas_name'] as String? ?? '',
-      pasPhone: decoded['pas_phone'] as String? ?? '',
+      pasPhone: decoded['pas_phone'] as String?,
       notifiedAt: notifiedAt,
     );
   }
