@@ -81,7 +81,7 @@ lib/
 ├── core/              # theme, constants, config, utils
 ├── features/
 │   ├── auth/
-│   ├── home/          # policy card stack, sorted by soonest expiry
+│   ├── home/          # policy card stack, sorted by sum_asegurada desc (VIS-RED no provee vigencia)
 │   ├── documents/     # local-only document slots (4 slots, no backend sync)
 │   ├── claim/         # "Tuve un Siniestro" — calls PAS directly via tel:
 │   ├── emergency/     # "Necesito Ayuda" — GPS sharing to emergency contacts

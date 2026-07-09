@@ -25,6 +25,7 @@
 | 9 | Vehículo Compartido | ✅ — E2E verificado en device (2026-06-01) |
 | 10 | Des-mockeo / preparación API real | 🚧 — seam de Customer hecho · resto bloqueado por APIs reales |
 | 11 | Compartir MANGO (feature 4.7) | ✅ — card al pie del Home + share sheet nativo, E2E en device (2026-06-02) |
+| 12 | Entrega de documentación de póliza (descarga PDFs + push "documento nuevo") | 🚧 — Flutter completo + tests verdes · pendiente E2E en device contra backend v3 |
 
 ### Backend mock disponible para consumo (al cierre de Fase 2)
 
@@ -255,11 +256,13 @@ Home real consumiendo `/polizas` con cache offline. Solo Flutter — backend cer
 
 - **`SharedRisk` separado de `Poliza`** — el JSON del controller diverge (sin `numero`/`coverage_detail`/`cuota`/`estado`/`metadata`, con `titular`/`pas` embebido). Son entidades de negocio distintas (cobertura propia vs participación en cobertura ajena), no DTO vs domain.
 - **`sum_asegurada` y `cuota` llegan como string** desde Laravel (Postgres `decimal(15,2)`). Los modelos parsean con `num.parse` al entrar y stringifican al salir; transparente para el resto del código.
+- **`vigencia` y `cuota_due` eliminados del response, modelo y card** — Visred solo cotiza/emite (no expone cartera para re-consultar el contrato) y esos campos no los provee ni el cliente: regla "cero datos inventados". `sum_asegurada`/`cuota`/`coverage_detail` (única fuente: la alternativa cotizada) se **congelan al emitir** en `PolicyReferenceService::materialize`; antes quedaban `null` asumiendo un endpoint de cartera on-demand que no existe (y `PolizasController` crasheaba por `vigencia->toDateString()` sin null-safe). La Home ordena por `sum_asegurada` desc.
 - **`VehicleMetadata` tipado** dentro de `Poliza` en lugar de `Map<String,dynamic>` crudo — prepara terreno para Risk STI con `moto`/`hogar` sin romper el modelo.
 - **Cache drift con blob JSON único por usuario** en lugar de tablas normalizadas — Fase 3 lee y reemplaza, no muta filas; cuando Fase 8 sume estado mutable propio (reminders) ese feature abre su propia tabla.
 - **Compartidos sin póliza vigente (`id == null` en JSON) se filtran** en `HomeBundle.fromJson` — sin póliza no hay cobertura que mostrar y la card sería puro placeholder (cero datos inventados).
 - **Mock laxo del PAS en seed**: el placeholder `pas@pasmobile.com` no se reemplaza por `MANGO_DEV_PAS_EMAIL` (deuda documentada en Fase 2). Workaround para dev: borrar el placeholder + reseed; además el `users.id=1` admin con el mismo email del dev bloquea la creación de un PAS dedicado, hay que promoverlo a `role=pas` a mano. Sumar al ROADMAP de housekeeping.
 - **`EnvConfig.apiBaseUrl` default cambió a la IP LAN del dev** (`192.168.0.15:8001`) en lugar de `10.0.2.2:8000` (loopback de emulador Android). El test en device físico falló con `AuthErrorKind.network` en Google login porque `10.0.2.2` no existe en la red del celular. Para emulador o si rota la IP DHCP: `--dart-define=MANGO_API_BASE_URL=...`.
+- **Default de `apiBaseUrl` migrado a `https://mangobroker.com.ar`** (backend real). El túnel ngrok (`uningested-danial-tumulose.ngrok-free.dev`) y la IP LAN pasaron a ser overrides de dev vía `--dart-define=MANGO_API_BASE_URL=...`; el header `ngrok-skip-browser-warning` se mantiene porque es inofensivo para backends no-ngrok.
 
 **Fecha:** 2026-05-29 · **Commits:** `8d574e6` (Fase 3 Flutter completa) · **Desvíos:** ver arriba.
 
@@ -639,6 +642,14 @@ quiere correr la voz. El momento real es offline.
 - [x] Tests: `share_mango_card_test` (copy canónico + CTA + el mensaje lleva el
   link con UTM, en primera persona) + assert en el smoke de Home (la card cierra
   el feed). Suite total **103/103**, `flutter analyze` limpio.
+- [x] **Fix de copy del `shareMessage` (2026-06-09).** El copy del widget había
+  cambiado a "Tengo mi auto asegurado en MANGO… si **hay** tormenta…" pero el test
+  seguía esperando el copy viejo ("Tengo el seguro del auto en MANGO", "granizo") →
+  test rojo. Canónica = la copy viva del widget; se corrigió el typo gramatical
+  ("si **se hay** tormenta" → "si hay tormenta") y se alinearon los asserts del test
+  (`Tengo mi auto asegurado en MANGO`, `tormenta`). `share_mango_card_test` verde 2/2.
+  Abierto: producto puede preferir "granizo" sobre "tormenta" (más concreto para auto)
+  — cambio de una palabra en widget + test si se decide.
 
 ### Pendiente
 
@@ -665,6 +676,44 @@ quiere correr la voz. El momento real es offline.
 
 ---
 
+## Fase 12 — Entrega de documentación de póliza  🚧
+
+Contraparte Flutter del feature backend "mantenimiento de documentación de póliza"
+(workflow-assistant v3, F1–F5). Contrato canónico:
+`workflow-assistant/docs/v3/03-entrega-documentacion-app.md`. **No** confundir con la
+Fase 5 (slots offline locales): acá los PDFs viven en el backend (R2) y se sirven con
+URL firmada.
+
+### Backend — ✅ (workflow-assistant, ya estaba)
+
+- `GET /polizas` → cada `polizas_propias[]` trae `tiene_documentos` (bool, aditivo).
+- `GET /polizas/{id}/documentos` → `{ documentos: [{ kind, url (R2 firmada ~15 min), captured_at }] }`. Vacío si vencida.
+- `POST /auth/session` → `user.id` (para el topic FCM por cuenta).
+- Push FCM **data-only** al topic `account-{user.id}`: `{ type: policy_document, poliza_id, kind }`.
+
+### App (Flutter) — ✅ código + tests
+
+- [x] `PolicyDocument` (una clase, sin DTO) + `PolicyDocumentKind` (enum con label ES) — `features/home/domain/policy_document.dart`.
+- [x] `Poliza.tieneDocumentos` (parse aditivo, default false para cache vieja).
+- [x] `PolizasApi.fetchDocumentos(id)` + `PolizasRepository.getDocumentos(id)` (siempre a red — la URL firmada no se cachea).
+- [x] UI: acción "Descargar documentación" en `PolicyCard` (solo si `tieneDocumentos`) → bottom sheet `policy_documents_sheet.dart` (loading/error/vacío, lista por kind) → visor `policy_document_viewer_screen.dart` (baja el PDF firmado, pdfx, share/guardar).
+- [x] FCM: suscripción a `account-{user.id}` en login + restore de cache; desuscripción en logout (`auth_controller`). `AuthUser.id` parseado + persistido en snapshot.
+- [x] Handler **único** de background en `main.dart` ruteado por `type` (FCM admite un solo `onBackgroundMessage`): `acp` → clima, `policy_document` → docs. Foreground + notificación local + tick que refresca el Home (`policy_document_messaging.dart`).
+- [x] Tests: parse de `PolicyDocument`/kind, `Poliza.tieneDocumentos`, `fetchDocumentos` (adapter Dio mockeado), widget de `PolicyCard` (acción condicional). `flutter analyze` limpio, `flutter test` verde (115).
+
+### Pendiente
+
+- [ ] **E2E en device** contra el backend v3: descarga real del PDF firmado + recepción del push `account-{id}` (foreground/background/cold start). Sin esto la fase no se cierra (regla: no dar por hecho hasta probar en el dispositivo).
+
+### Decisiones
+
+- **Visor propio** (no se reusó `DocumentViewerScreen` de los slots, acoplado a `DocSlotView` + reemplazar/eliminar): se reusan los widgets pdfx, el visor de póliza es de solo lectura.
+- **Nota de seguridad heredada del contrato:** el topic `account-{id}` es adivinable; el push es data-only (no lleva el PDF, que sigue detrás de la API autenticada). Endurecer con token opaco por cuenta si alguna vez el push llevara contenido sensible.
+
+**Fecha:** 2026-06-22 · **Commits:** _(pendiente — no commiteado hasta OK en device)_ · **Desvíos:** ninguno respecto al contrato.
+
+---
+
 ## Rediseño de navegación (en curso, transversal a las fases)
 
 Discusión de UX sobre el bottom nav posterior a la Fase 5. Estado:
@@ -676,26 +725,22 @@ Discusión de UX sobre el bottom nav posterior a la Fase 5. Estado:
 
 ---
 
-## Setup de red en dev (ngrok) — nota operativa
+## Setup de red — nota operativa
 
-Cambios para probar en device con links accesibles **fuera de la WiFi** (tracking
-de emergencia, invitaciones de Vehículo Compartido). No es progreso de feature;
-es configuración de dev, hoy en el working tree (decidir al commitear si queda o
-vuelve a LAN).
+Configuración de red de la app. El backend por defecto es el dominio real
+`https://mangobroker.com.ar`; para dev local se puede sobreescribir con
+`--dart-define=MANGO_API_BASE_URL=...`.
 
-- **App (Flutter):** `EnvConfig.apiBaseUrl` default → dominio ngrok estático
-  (`https://uningested-danial-tumulose.ngrok-free.dev`). Headers centralizados en
-  `EnvConfig.defaultHeaders` con **`ngrok-skip-browser-warning: true`** (sin él,
-  ngrok free intercala una página HTML y dio falla al parsear JSON). Aplicado al
-  dio principal, al de refresh y al **isolate del foreground service** del tracking.
-  Para volver a LAN: `--dart-define=MANGO_API_BASE_URL=http://192.168.0.15:8001`.
-- **Backend:** `.env` → `APP_URL` = el dominio ngrok (+ `php artisan config:clear`),
-  así el `tracking_url` y el `invite_url` se generan con el dominio público.
-- **Requiere:** túnel arriba → `ngrok http 8001 --url=https://uningested-danial-tumulose.ngrok-free.dev`.
-  Laravel sirve en `:8001`. Si el túnel está caído, `/track/...` muestra la página
-  "offline" de ngrok (no es la app).
-- **Aviso:** ngrok free tiene tope mensual + rate-limit; para uso normal en la red
-  local conviene el `--dart-define` a la IP LAN.
+- **App (Flutter):** `EnvConfig.apiBaseUrl` default → `https://mangobroker.com.ar`.
+  El prefijo de API es `/api/mobile/v1`, así la URL completa queda
+  `https://mangobroker.com.ar/api/mobile/v1`. Headers centralizados en
+  `EnvConfig.defaultHeaders`; el header `ngrok-skip-browser-warning: true` se
+  mantiene porque es inofensivo para backends que no sean ngrok.
+- **Dev local (ngrok):** `--dart-define=MANGO_API_BASE_URL=https://uningested-danial-tumulose.ngrok-free.dev`. Se prefiere ngrok sobre IP LAN porque la IP del servidor de dev puede cambiar, mientras que la URL de ngrok es fija. Si el túnel está caído, las llamadas fallarán con 404 de ngrok.
+- **Dev local / LAN (alternativa):** `--dart-define=MANGO_API_BASE_URL=http://192.168.0.15:8001` (o la IP que tenga el servidor de dev). Para emulador Android: `http://10.0.2.2:8001`; iOS Simulator: `http://127.0.0.1:8001`.
+- **Backend:** cuando se use un dominio distinto a `mangobroker.com.ar`, actualizar
+  `.env` → `APP_URL` (+ `php artisan config:clear`) para que `tracking_url` e
+  `invite_url` se generen con el dominio correcto.
 
 ---
 

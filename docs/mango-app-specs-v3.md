@@ -513,7 +513,7 @@ Un usuario puede simultáneamente:
 Ambas vistas coexisten en la Home del usuario, en secciones separadas: **"Tus pólizas"** (donde sos titular) y **"Compartidos conmigo"** (vehículos que otros compartieron con vos).
 
 **Permisos del conductor adicional:**
-- Ver los **datos de la póliza** del vehículo compartido (cobertura, suma, vigencia) y el **PAS del titular**.
+- Ver los **datos de la póliza** del vehículo compartido (cobertura, suma) y el **PAS del titular**.
 - Usar "Tuve un Siniestro" (resuelve al PAS según la prelación de 4.2).
 - Recibir alertas meteorológicas (feature 4.4).
 - Configurar sus propios contactos de emergencia (no usa los del titular).
@@ -682,6 +682,13 @@ Todas las rutas usan el prefijo `/api/mobile/v1/`. El prefijo completo incluye e
 ```
 
 **`GET /polizas`**
+
+> **Fuente de verdad (v3.1).** Visred solo **cotiza** y **emite**; no expone un endpoint de
+> cartera para re-consultar el contrato. Por eso `sum_asegurada`, `cuota` y `coverage_detail` se
+> **congelan al emitir** desde la alternativa cotizada (única fuente). `vigencia` y `cuota_due` se
+> **eliminaron**: ni el cliente ni Visred los proveen → regla "cero datos inventados". El orden de
+> la Home es por `sum_asegurada` desc (no por vencimiento).
+
 ```json
 {
   "pas": {
@@ -701,8 +708,7 @@ Todas las rutas usan el prefijo `/api/mobile/v1/`. El prefijo completo incluye e
       "coverage_detail": "Daños totales + parciales + robo",
       "sum_asegurada": 14200000,
       "cuota": 78450,
-      "cuota_due": "2026-06-04",
-      "vigencia": "2026-12-15"
+      "estado": "vigente"
     }
   ],
   "riesgos_compartidos": [

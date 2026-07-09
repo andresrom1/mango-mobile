@@ -31,7 +31,7 @@
 | D | Fase de diseño (pulido visual) + arquitectura de entrega de alertas | 🟠 | 🎨 | 4, 5, 6 |
 | E | Housekeeping de backend | 🟡 | ✅ (parte ⏸️) | 1, 2, 10 |
 | F | Limpieza de UI/UX y cross-feature | 🟡 | ✅ (parte 🎨) | 6, 7, 8, nav |
-| G | Herramientas de dev / operación / deploy | 🟡 | ✅ | 4, 6, 7, nav, ngrok |
+| G | Herramientas de dev / operación / deploy | 🟡 | ✅ | 4, 6, 7, nav |
 | H | Features postergadas (Gamificación, Referidos) | ⚪ | 🎨 | nav, 10, spec 4.7 |
 
 ---
@@ -147,7 +147,7 @@ al revés (constraints 5 y 6 de CLAUDE.md: prohibido inventar campos).
   - Reset del lock de 48hs de Siniestro (hoy hay que borrar datos de la app para volver a Estado A).
   - Reset del tracking activo de Necesito Ayuda (mismo problema).
 - [ ] **Commitear el rediseño de navegación** (Perfil fuera del bottom nav, 2026-05-30) — el código está pero figura "sin commitear aún" en el ROADMAP.
-- [ ] **Decidir destino de la config de red ngrok** (working tree hoy): si queda como default o vuelve a IP LAN. `EnvConfig.apiBaseUrl` apunta al dominio ngrok estático + header `ngrok-skip-browser-warning`. ngrok free tiene tope mensual + rate-limit.
+- [x] **Decidir destino de la config de red ngrok**: resuelto. `EnvConfig.apiBaseUrl` default ahora apunta a `https://mangobroker.com.ar` (backend real). ngrok y LAN quedan como overrides de dev vía `--dart-define=MANGO_API_BASE_URL=...`. Se mantiene el header `ngrok-skip-browser-warning` porque es inofensivo para backends no-ngrok.
 - [ ] **Setup de deploy real** del backend (workflow-assistant): habilita cerrar la observabilidad del scheduler (Frente E) y es prerequisito para probar dispatch real (Frente A).
 - [ ] **`MobilePasSeeder` / colisión de identidad en dev** (Fase 2/3): `firstOrCreate` por email deja el placeholder `pas@pasmobile.com`; además `users.id=1` (admin con el email del dev) bloquea crear un PAS dedicado. Documentar un comando de dev que limpie + reseede en un paso.
 

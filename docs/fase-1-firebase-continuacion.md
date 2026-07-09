@@ -16,7 +16,7 @@
 | 4 — `flutterfire configure` | Ejecutado. `lib/firebase_options.dart`, `android/app/google-services.json`, gradle plugins agregados. App ID Firebase: `1:760682999407:android:a1da0b0cc95fd4b60c679a` |
 | 5 — Service account backend | JSON descargado a `C:\Development\pas-mobile\mango-mobile\secrets\mango-broker-firebase-adminsdk-fbsvc-09381555ff.json`. `secrets/` agregado a `.gitignore`. `.env` del backend actualizado con `FIREBASE_CREDENTIALS` y `FIREBASE_PROJECT_ID=mango-broker`. Validado con `php artisan tinker` que carga OK. |
 | 6 — Dev customer seedeado | `Customer{id=4, email='andresrom@gmail.com', dni='30123727'}` en la DB del backend |
-| Backend + ngrok corriendo | `php artisan serve --host=0.0.0.0 --port=8001` + ngrok `https://uningested-danial-tumulose.ngrok-free.dev` (verificado: responde JSON 422 correctamente al hit con `Accept: application/json`) |
+| Backend corriendo | `php artisan serve --host=0.0.0.0 --port=8001` en `workflow-assistant`. La app apunta por defecto a `https://mangobroker.com.ar/api/mobile/v1`; para dev local usar `--dart-define=MANGO_API_BASE_URL=http://<ip>:8001` |
 | Device físico | Motorola Edge 50 (`ZY22KP3QBN`) detectado por `flutter devices`. Android 16, USB debug habilitado. |
 
 ### ❌ Pendiente
@@ -95,7 +95,7 @@ Remove-Item -Recurse -Force C:\Development\.gradle\daemon
 
 # 4. Reintentar
 cd C:\Development\pas-mobile\mango-mobile\app
-flutter run -d ZY22KP3QBN --dart-define=MANGO_API_BASE_URL=https://uningested-danial-tumulose.ngrok-free.dev
+flutter run -d ZY22KP3QBN
 ```
 
 **Si funciona:** el JBR estaba roto. Setear `flutter config --jdk-dir "C:\Program Files\Eclipse Adoptium\jdk-21.x.x-hotspot"` para persistir.
@@ -115,20 +115,17 @@ netsh int ip reset
 Después del reboot:
 ```powershell
 cd C:\Development\pas-mobile\mango-mobile\app
-flutter run -d ZY22KP3QBN --dart-define=MANGO_API_BASE_URL=https://uningested-danial-tumulose.ngrok-free.dev
+flutter run -d ZY22KP3QBN
 ```
 
-**Importante post-reboot:** el backend y ngrok hay que relanzarlos. Comandos:
+**Importante post-reboot:** hay que relanzar el backend local si se usa para dev:
 ```powershell
 # Terminal 1 — backend
 cd C:\Development\pas-mobile\workflow-assistant
 php artisan serve --host=0.0.0.0 --port=8001
-
-# Terminal 2 — ngrok
-ngrok http 8001  # genera nueva URL pública (cambia cada vez con plan free)
 ```
 
-Si la URL de ngrok cambia, actualizar el `--dart-define=MANGO_API_BASE_URL=...` con la nueva.
+Si se usa dev local, pasar la IP vía `--dart-define=MANGO_API_BASE_URL=http://<ip>:8001`.
 
 ### Opción C — Forzar selector legacy via system property (último recurso)
 
@@ -189,11 +186,12 @@ O alternativamente reinstalar Windows en último caso (no recomendado para esto)
 | Android package | `ar.com.mangobroker.mango_mobile` |
 | SHA-1 debug | `3B:77:99:12:85:93:70:41:D6:52:9C:4A:4B:CA:AF:76:9D:FC:92:BD` |
 | Service account JSON | `C:\Development\pas-mobile\mango-mobile\secrets\mango-broker-firebase-adminsdk-fbsvc-09381555ff.json` |
+| Backend URL (producción) | `https://mangobroker.com.ar/api/mobile/v1` (default de la app) |
 | Backend URL local | `http://192.168.0.15:8001` (LAN) o `http://localhost:8001` |
-| ngrok tunnel (puede expirar) | `https://uningested-danial-tumulose.ngrok-free.dev` → 8001 |
+| ngrok tunnel (legacy) | Solo si se necesita exponer dev fuera de la WiFi; pasar la URL vía `--dart-define=MANGO_API_BASE_URL=...` |
 | Device | Motorola Edge 50, ID adb `ZY22KP3QBN`, Android 16 |
 | Cuenta Google de prueba | andresrom@gmail.com (matchea `Customer{id=4}` con DNI `30123727`) |
-| Comando para correr la app | `flutter run -d ZY22KP3QBN --dart-define=MANGO_API_BASE_URL=https://uningested-danial-tumulose.ngrok-free.dev` |
+| Comando para correr la app | `flutter run -d ZY22KP3QBN` (contra producción) o `flutter run -d ZY22KP3QBN --dart-define=MANGO_API_BASE_URL=http://<ip>:8001` (dev local) |
 
 ---
 
