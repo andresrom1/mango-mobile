@@ -33,7 +33,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } on AuthException catch (e) {
       if (e.kind == AuthErrorKind.cancelled) return; // silencioso
       if (mounted) _showError(e.message);
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('[LoginScreen] login failed: $e');
+      debugPrint('$st');
       if (mounted) _showError(const AuthException(AuthErrorKind.unknown).message);
     } finally {
       if (mounted) setState(() => _busy = false);
