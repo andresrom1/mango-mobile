@@ -35,45 +35,52 @@ class Poliza {
     required this.coverageDetail,
     required this.sumAsegurada,
     required this.cuota,
-    required this.cuotaDue,
-    required this.vigencia,
     required this.estado,
     required this.metadata,
+    this.tieneDocumentos = false,
   });
 
   final int id;
   final int riskId;
   final String label;
-  final String patente;
-  final String numero;
+
+  /// Nullables porque el backend los define nullable (ver migración
+  /// `create_polizas_table`) o los deriva de `risk.metadata`, que en datos
+  /// reales ingeridos puede no tenerlos. Regla "cero datos inventados": si el
+  /// backend no lo manda, la UI no lo muestra (no rellena).
+  final String? patente;
+  final String? numero;
   final String company;
   final String coverage;
-  final String coverageDetail;
+  final String? coverageDetail;
   final num sumAsegurada;
-  final num cuota;
-  final DateTime? cuotaDue;
-  final DateTime vigencia;
+  final num? cuota;
   final PolizaEstado estado;
   final VehicleMetadata metadata;
+
+  /// Si el backend tiene documentos (PDFs) cargados para esta póliza vigente
+  /// (doc v3 §1.2, campo aditivo `tiene_documentos`). Solo si es true se ofrece
+  /// la descarga en la card. Default false: una póliza de cache vieja (sin el
+  /// campo) simplemente no muestra la acción hasta el próximo refresh.
+  final bool tieneDocumentos;
 
   factory Poliza.fromJson(Map<String, dynamic> json) {
     return Poliza(
       id: json['id'] as int,
       riskId: json['risk_id'] as int,
       label: json['label'] as String,
-      patente: json['patente'] as String,
-      numero: json['numero'] as String,
+      patente: json['patente'] as String?,
+      numero: json['numero'] as String?,
       company: json['company'] as String,
       coverage: json['coverage'] as String,
-      coverageDetail: json['coverage_detail'] as String,
+      coverageDetail: json['coverage_detail'] as String?,
       sumAsegurada: _parseNum(json['sum_asegurada']),
-      cuota: _parseNum(json['cuota']),
-      cuotaDue: _parseDate(json['cuota_due'] as String?),
-      vigencia: _parseDate(json['vigencia'] as String)!,
+      cuota: _parseOptionalNum(json['cuota']),
       estado: PolizaEstado.fromWire(json['estado'] as String),
       metadata: VehicleMetadata.fromJson(
         json['metadata'] as Map<String, dynamic>,
       ),
+      tieneDocumentos: (json['tiene_documentos'] as bool?) ?? false,
     );
   }
 
@@ -87,11 +94,10 @@ class Poliza {
         'coverage': coverage,
         'coverage_detail': coverageDetail,
         'sum_asegurada': sumAsegurada.toString(),
-        'cuota': cuota.toString(),
-        'cuota_due': cuotaDue?.toIso8601String().substring(0, 10),
-        'vigencia': vigencia.toIso8601String().substring(0, 10),
+        'cuota': cuota?.toString(),
         'estado': estado.toWire(),
         'metadata': metadata.toJson(),
+        'tiene_documentos': tieneDocumentos,
       };
 }
 
@@ -101,7 +107,9 @@ num _parseNum(Object? value) {
   throw FormatException('Valor numérico inválido: $value');
 }
 
-DateTime? _parseDate(String? value) {
+/// Igual que [_parseNum] pero tolera `null` — el backend define `cuota` como
+/// columna nullable (`decimal(...)->nullable()`).
+num? _parseOptionalNum(Object? value) {
   if (value == null) return null;
-  return DateTime.parse(value);
+  return _parseNum(value);
 }

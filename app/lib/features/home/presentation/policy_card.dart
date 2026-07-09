@@ -7,7 +7,7 @@ import '../../../shared/widgets/widgets.dart';
 import '../domain/poliza.dart';
 
 /// Card de póliza propia, colapsable. El header muestra label + patente +
-/// chevron; el body, los detalles de cobertura/suma/cuota/vigencia.
+/// chevron; el body, los detalles de compañía/cobertura/suma/cuota.
 class PolicyCard extends StatelessWidget {
   const PolicyCard({
     super.key,
@@ -15,6 +15,7 @@ class PolicyCard extends StatelessWidget {
     required this.expanded,
     required this.onToggle,
     this.onShareVehicle,
+    this.onDownloadDocs,
     this.highlight = false,
   });
 
@@ -24,6 +25,10 @@ class PolicyCard extends StatelessWidget {
 
   /// Abre la gestión de "Personas con acceso" (Vehículo Compartido).
   final VoidCallback? onShareVehicle;
+
+  /// Abre la documentación (PDFs) de la póliza. Solo se muestra si la póliza
+  /// tiene documentos cargados (`poliza.tieneDocumentos`).
+  final VoidCallback? onDownloadDocs;
 
   /// La primera card del stack se destaca con borde mango (spec v2 §3).
   final bool highlight;
@@ -35,7 +40,11 @@ class PolicyCard extends StatelessWidget {
       accentBorder: highlight,
       expanded: expanded,
       header: _Header(poliza: poliza, expanded: expanded),
-      body: _Body(poliza: poliza, onShareVehicle: onShareVehicle),
+      body: _Body(
+        poliza: poliza,
+        onShareVehicle: onShareVehicle,
+        onDownloadDocs: onDownloadDocs,
+      ),
     );
   }
 }
@@ -60,12 +69,16 @@ class _Header extends StatelessWidget {
                 poliza.label,
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
-              const SizedBox(height: 6),
-              MonoLine(
-                spacedPatente(poliza.patente),
-                dim: true,
-                size: 12,
-              ),
+              // La patente puede no venir en datos reales (metadata sin
+              // `patente`): en ese caso no mostramos la línea, no inventamos.
+              if (poliza.patente != null) ...[
+                const SizedBox(height: 6),
+                MonoLine(
+                  spacedPatente(poliza.patente!),
+                  dim: true,
+                  size: 12,
+                ),
+              ],
             ],
           ),
         ),
@@ -80,10 +93,11 @@ class _Header extends StatelessWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.poliza, this.onShareVehicle});
+  const _Body({required this.poliza, this.onShareVehicle, this.onDownloadDocs});
 
   final Poliza poliza;
   final VoidCallback? onShareVehicle;
+  final VoidCallback? onDownloadDocs;
 
   @override
   Widget build(BuildContext context) {
@@ -109,61 +123,65 @@ class _Body extends StatelessWidget {
         const SizedBox(height: 14),
         FieldRow(
           label: 'Cobertura',
-          value: '${poliza.coverage} · ${poliza.coverageDetail}',
+          // El detalle de cobertura es opcional en el backend: si no viene,
+          // mostramos solo la cobertura, sin el separador.
+          value: poliza.coverageDetail == null
+              ? poliza.coverage
+              : '${poliza.coverage} · ${poliza.coverageDetail}',
         ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: FieldRow(
-                label: 'Cuota',
-                value: fmtArs(poliza.cuota),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FieldRow(
-                label: 'Vence cuota',
-                value: poliza.cuotaDue == null
-                    ? '—'
-                    : fmtDateDots(poliza.cuotaDue!),
-                mono: true,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FieldRow(
-                label: 'Vigencia',
-                value: fmtDateDots(poliza.vigencia),
-                mono: true,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Text(
-          'Póliza ${poliza.numero}',
-          style: TextStyle(
-            fontFamily: MangoFonts.mono,
-            fontSize: 10.5,
-            color: c.paperFaint,
-            letterSpacing: 1.4,
+        if (poliza.cuota != null) ...[
+          const SizedBox(height: 14),
+          FieldRow(
+            label: 'Cuota',
+            value: fmtArs(poliza.cuota!),
           ),
-        ),
+        ],
+        if (poliza.numero != null) ...[
+          const SizedBox(height: 14),
+          Text(
+            'Póliza ${poliza.numero}',
+            style: TextStyle(
+              fontFamily: MangoFonts.mono,
+              fontSize: 10.5,
+              color: c.paperFaint,
+              letterSpacing: 1.4,
+            ),
+          ),
+        ],
+        if (poliza.tieneDocumentos && onDownloadDocs != null) ...[
+          const SizedBox(height: 16),
+          Container(height: 1, color: c.hairline),
+          _CardAction(
+            icon: Icons.description_outlined,
+            label: 'Descargar documentación',
+            onTap: onDownloadDocs!,
+          ),
+        ],
         if (onShareVehicle != null) ...[
           const SizedBox(height: 16),
           Container(height: 1, color: c.hairline),
-          _ShareVehicleAction(onTap: onShareVehicle!),
+          _CardAction(
+            icon: Icons.group_add_outlined,
+            label: 'Compartir vehículo',
+            onTap: onShareVehicle!,
+          ),
         ],
       ],
     );
   }
 }
 
-/// Fila de acción al pie de la card: abre "Personas con acceso" del vehículo.
-class _ShareVehicleAction extends StatelessWidget {
-  const _ShareVehicleAction({required this.onTap});
+/// Fila de acción al pie de la card (descargar documentación / compartir
+/// vehículo): ícono mango + label + chevron.
+class _CardAction extends StatelessWidget {
+  const _CardAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
+  final IconData icon;
+  final String label;
   final VoidCallback onTap;
 
   @override
@@ -175,10 +193,10 @@ class _ShareVehicleAction extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Row(
           children: [
-            Icon(Icons.group_add_outlined, size: 18, color: c.mango),
+            Icon(icon, size: 18, color: c.mango),
             const SizedBox(width: 10),
             Text(
-              'Compartir vehículo',
+              label,
               style: TextStyle(
                 fontFamily: MangoFonts.ui,
                 fontSize: 14,

@@ -15,7 +15,6 @@ class SharedRisk {
     required this.company,
     required this.coverage,
     required this.sumAsegurada,
-    required this.vigencia,
     this.pasDelTitular,
   });
 
@@ -29,7 +28,6 @@ class SharedRisk {
   final String? company;
   final String? coverage;
   final num? sumAsegurada;
-  final DateTime? vigencia;
 
   /// PAS del titular del vehículo, no el propio del usuario.
   final SharedRiskPas? pasDelTitular;
@@ -44,7 +42,6 @@ class SharedRisk {
       company: json['company'] as String?,
       coverage: json['coverage'] as String?,
       sumAsegurada: _parseOptionalNum(json['sum_asegurada']),
-      vigencia: _parseOptionalDate(json['vigencia'] as String?),
       pasDelTitular: json['pas'] == null
           ? null
           : SharedRiskPas.fromJson(json['pas'] as Map<String, dynamic>),
@@ -60,7 +57,6 @@ class SharedRisk {
         'company': company,
         'coverage': coverage,
         'sum_asegurada': sumAsegurada?.toString(),
-        'vigencia': vigencia?.toIso8601String().substring(0, 10),
         'pas': pasDelTitular?.toJson(),
       };
 }
@@ -90,9 +86,4 @@ num? _parseOptionalNum(Object? value) {
   if (value is num) return value;
   if (value is String) return num.parse(value);
   throw FormatException('Valor numérico inválido: $value');
-}
-
-DateTime? _parseOptionalDate(String? value) {
-  if (value == null) return null;
-  return DateTime.parse(value);
 }

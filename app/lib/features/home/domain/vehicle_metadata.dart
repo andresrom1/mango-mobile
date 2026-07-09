@@ -2,11 +2,11 @@
 ///
 /// El backend la guarda como JSONB en `risks.metadata` y la devuelve cruda
 /// en `/polizas`. Acá la tipamos sin perder los campos optativos: por la
-/// regla "cero datos inventados" todo es nullable salvo lo que el seed
-/// garantiza presente (`patente`).
+/// regla "cero datos inventados" todo es nullable — en datos reales ingeridos
+/// el `metadata` puede no traer ni siquiera `patente`.
 class VehicleMetadata {
   const VehicleMetadata({
-    required this.patente,
+    this.patente,
     this.marca,
     this.modelo,
     this.version,
@@ -16,7 +16,7 @@ class VehicleMetadata {
     this.codigoPostal,
   });
 
-  final String patente;
+  final String? patente;
   final String? marca;
   final String? modelo;
   final String? version;
@@ -27,7 +27,7 @@ class VehicleMetadata {
 
   factory VehicleMetadata.fromJson(Map<String, dynamic> json) {
     return VehicleMetadata(
-      patente: json['patente'] as String,
+      patente: json['patente'] as String?,
       marca: json['marca'] as String?,
       modelo: json['modelo'] as String?,
       version: json['version'] as String?,
@@ -39,7 +39,7 @@ class VehicleMetadata {
   }
 
   Map<String, dynamic> toJson() => {
-        'patente': patente,
+        if (patente != null) 'patente': patente,
         if (marca != null) 'marca': marca,
         if (modelo != null) 'modelo': modelo,
         if (version != null) 'version': version,

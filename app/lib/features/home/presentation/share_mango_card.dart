@@ -24,7 +24,7 @@ class ShareMangoCard extends StatelessWidget {
   static String get shareMessage =>
       'Tengo mi auto asegurado en MANGO. Coticé en minutos y, cuando lo '
       'necesito, hablo con un productor de verdad, no con un 0800. La App me avisa si '
-      'se hay tormenta y tengo los papeles del auto siempre a mano. '
+      'hay tormenta y tengo los papeles del auto siempre a mano. '
       'Te paso la app por si te sirve: ${EnvConfig.appShareUrl}';
 
   /// Abre el share sheet nativo con el mensaje fijo. Compartido entre la card

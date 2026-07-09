@@ -18,9 +18,8 @@
       "coverage_detail": "Daños totales + parciales + robo",
       "sum_asegurada": "14200000.00",
       "cuota": "78450.00",
-      "cuota_due": "2026-06-05",
-      "vigencia": "2026-11-29",
       "estado": "vigente",
+      "tiene_documentos": true,
       "metadata": {
         "uso": "particular",
         "year": 2021,
@@ -30,6 +29,24 @@
         "version": "XEI 2.0 CVT",
         "combustible": "nafta",
         "codigo_postal": "1426"
+      }
+    },
+    {
+      "id": 7,
+      "risk_id": 8,
+      "label": "Volkswagen Gol Trend 2018",
+      "patente": null,
+      "numero": null,
+      "company": "Sancor Seguros",
+      "coverage": "Terceros completo",
+      "coverage_detail": null,
+      "sum_asegurada": "9800000.00",
+      "cuota": null,
+      "estado": "vigente",
+      "tiene_documentos": false,
+      "metadata": {
+        "marca": "Volkswagen",
+        "modelo": "Gol Trend"
       }
     }
   ],
@@ -43,7 +60,6 @@
       "company": "La Caja Seguros",
       "coverage": "Todo riesgo C",
       "sum_asegurada": "12800000.00",
-      "vigencia": "2026-12-29",
       "pas": null
     }
   ]

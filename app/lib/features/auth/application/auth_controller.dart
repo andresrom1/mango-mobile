@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/storage/secure_token_store.dart';
+import '../../home/application/policy_document_messaging.dart';
 import '../../home/data/polizas_repository.dart';
 import '../data/auth_api.dart';
 import '../domain/auth_state.dart';
@@ -36,9 +38,9 @@ class AuthController extends _$AuthController {
       final snapshot = await _store.readSnapshot();
 
       if (token != null && snapshot != null) {
-        state = AuthAuthenticated(
-          user: AuthUser.fromJson(snapshot['user'] as Map<String, dynamic>),
-        );
+        final user = AuthUser.fromJson(snapshot['user'] as Map<String, dynamic>);
+        state = AuthAuthenticated(user: user);
+        _subscribeAccountTopic(user);
         unawaited(_refreshInBackground());
         return;
       }
@@ -79,13 +81,26 @@ class AuthController extends _$AuthController {
   }
 
   Future<void> _exchangeSession({String? idToken}) async {
-    final String token = idToken ?? await _service.getFreshIdToken();
-    final result = await _api.session(token);
-    await _persist(result.user, result.sanctumToken);
-    state = AuthAuthenticated(user: result.user);
+    try {
+      final String token = idToken ?? await _service.getFreshIdToken();
+      debugPrint('[AuthController] calling /auth/session with token len=${token.length}');
+      final result = await _api.session(token);
+      debugPrint('[AuthController] /auth/session OK, user.id=${result.user.id}');
+      await _persist(result.user, result.sanctumToken);
+      state = AuthAuthenticated(user: result.user);
+      _subscribeAccountTopic(result.user);
+    } catch (e, st) {
+      debugPrint('[AuthController] _exchangeSession failed: $e');
+      debugPrint('$st');
+      rethrow;
+    }
   }
 
   Future<void> logout() async {
+    final current = state;
+    if (current is AuthAuthenticated) {
+      _unsubscribeAccountTopic(current.user);
+    }
     await _api.logout();
     await _service.signOut();
     await _store.clear();
@@ -96,6 +111,21 @@ class AuthController extends _$AuthController {
       // Si drift no inicializó (p. ej. tests), seguimos.
     }
     state = const AuthUnauthenticated();
+  }
+
+  /// Suscribe al topic FCM `account-{id}` para recibir el push "documento
+  /// nuevo" (doc v3 §3). Best-effort: sin id (cache vieja) o sin Firebase
+  /// (tests) no hace nada y no rompe el login.
+  void _subscribeAccountTopic(AuthUser user) {
+    final id = user.id;
+    if (id == null) return;
+    unawaited(subscribeToAccountTopic(id).catchError((_) {}));
+  }
+
+  void _unsubscribeAccountTopic(AuthUser user) {
+    final id = user.id;
+    if (id == null) return;
+    unawaited(unsubscribeFromAccountTopic(id).catchError((_) {}));
   }
 
   /// Lo invoca el interceptor cuando la sesión expiró sin posibilidad de refresh.
@@ -111,7 +141,12 @@ class AuthController extends _$AuthController {
 
   Future<void> _writeSnapshot(AuthUser user) {
     return _store.writeSnapshot({
-      'user': {'name': user.name, 'email': user.email, 'avatar_url': user.avatarUrl},
+      'user': {
+        'id': user.id,
+        'name': user.name,
+        'email': user.email,
+        'avatar_url': user.avatarUrl,
+      },
     });
   }
 }

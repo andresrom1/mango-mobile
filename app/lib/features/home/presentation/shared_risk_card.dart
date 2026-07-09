@@ -98,14 +98,6 @@ class SharedRiskCard extends StatelessWidget {
             const SizedBox(height: 14),
             FieldRow(label: 'Cobertura', value: risk.coverage!),
           ],
-          if (risk.vigencia != null) ...[
-            const SizedBox(height: 14),
-            FieldRow(
-              label: 'Vigencia',
-              value: fmtDateDots(risk.vigencia!),
-              mono: true,
-            ),
-          ],
           if (risk.pasDelTitular != null) ...[
             const SizedBox(height: 14),
             Container(height: 1, color: c.hairline),

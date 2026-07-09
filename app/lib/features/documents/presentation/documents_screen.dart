@@ -56,7 +56,7 @@ class _Body extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Overline('Sin nube · offline'),
+              const Overline('Disponible sin conexión'),
               const SizedBox(height: 12),
               RichText(
                 text: TextSpan(

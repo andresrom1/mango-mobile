@@ -29,9 +29,9 @@ void main() {
     final msg = ShareMangoCard.shareMessage;
 
     // Primera persona, apoyado en los tres features de tranquilidad diaria.
-    expect(msg, contains('Tengo el seguro del auto en MANGO'));
+    expect(msg, contains('Tengo mi auto asegurado en MANGO'));
     expect(msg, contains('productor de verdad'));
-    expect(msg, contains('granizo'));
+    expect(msg, contains('tormenta'));
     expect(msg, contains('papeles del auto'));
 
     // Link público con UTM de canal (medición agregada, no por usuario).

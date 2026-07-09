@@ -22,13 +22,12 @@ void main() {
       expect(bundle.pas!.matricula, '88.241');
       expect(bundle.pas!.waMePhone, '5493516280778');
 
-      expect(bundle.polizasPropias, hasLength(1));
+      expect(bundle.polizasPropias, hasLength(2));
       final corolla = bundle.polizasPropias.first;
       expect(corolla.label, 'Toyota Corolla 2021');
       expect(corolla.sumAsegurada, 14200000);
       expect(corolla.cuota, 78450);
       expect(corolla.estado, PolizaEstado.vigente);
-      expect(corolla.vigencia, DateTime(2026, 11, 29));
       expect(corolla.metadata.marca, 'Toyota');
       expect(corolla.metadata.year, 2021);
 
@@ -38,6 +37,24 @@ void main() {
       expect(honda.titular, 'Tomás Iglesias');
       expect(honda.sumAsegurada, 12800000);
       expect(honda.pasDelTitular, isNull); // En el seed actual el titular no tiene PAS.
+    });
+
+    test('parsea una póliza real ingerida con campos nullable en null', () {
+      // Datos de cartera/PDF: sin patente en metadata, sin numero, sin
+      // coverage_detail ni cuota. El backend los emite null (columnas nullable);
+      // el modelo debe tolerarlos sin lanzar (regresión de "Algo se cortó").
+      final bundle = HomeBundle.fromJson(raw);
+      final gol = bundle.polizasPropias[1];
+
+      expect(gol.label, 'Volkswagen Gol Trend 2018');
+      expect(gol.company, 'Sancor Seguros');
+      expect(gol.sumAsegurada, 9800000);
+      expect(gol.patente, isNull);
+      expect(gol.numero, isNull);
+      expect(gol.coverageDetail, isNull);
+      expect(gol.cuota, isNull);
+      expect(gol.metadata.patente, isNull);
+      expect(gol.metadata.marca, 'Volkswagen');
     });
 
     test('round-trip JSON → cache blob → JSON es estable', () {
@@ -62,7 +79,6 @@ void main() {
           'company': null,
           'coverage': null,
           'sum_asegurada': null,
-          'vigencia': null,
           'pas': null,
         }
       ];
@@ -71,12 +87,32 @@ void main() {
       expect(bundle.riesgosCompartidos, isEmpty);
     });
 
+    test('pas con matricula y phone en null no rompe el parseo', () {
+      // Shape real de prod: el PAS puede venir sin matrícula ni teléfono
+      // cargados (regresión de "Algo se cortó" — el cast estricto lanzaba).
+      final mutated = Map<String, dynamic>.from(raw);
+      mutated['pas'] = {
+        'id': 1,
+        'name': 'Andrés',
+        'matricula': null,
+        'phone': null,
+        'avatar_url': null,
+      };
+
+      final bundle = HomeBundle.fromJson(mutated);
+      expect(bundle.pas, isNotNull);
+      expect(bundle.pas!.name, 'Andrés');
+      expect(bundle.pas!.matricula, isNull);
+      expect(bundle.pas!.phone, isNull);
+      expect(bundle.pas!.waMePhone, isNull);
+    });
+
     test('pas null no rompe el parseo', () {
       final mutated = Map<String, dynamic>.from(raw);
       mutated['pas'] = null;
       final bundle = HomeBundle.fromJson(mutated);
       expect(bundle.pas, isNull);
-      expect(bundle.polizasPropias, hasLength(1));
+      expect(bundle.polizasPropias, hasLength(2));
     });
   });
 }

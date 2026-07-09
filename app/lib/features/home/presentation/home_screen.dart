@@ -9,11 +9,13 @@ import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../shared_risk/data/shared_risks_api.dart';
 import '../application/home_controller.dart';
+import '../application/policy_document_messaging.dart';
 import '../domain/home_bundle.dart';
 import '../domain/poliza.dart';
 import '../domain/shared_risk.dart';
 import 'pas_block.dart';
 import 'policy_card.dart';
+import 'policy_documents_sheet.dart';
 import 'share_mango_card.dart';
 import 'shared_risk_card.dart';
 
@@ -34,12 +36,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Push "documento nuevo" en foreground → refrescamos para reflejar
+    // `tiene_documentos` al instante (doc v3 §3).
+    policyDocReceivedTick.addListener(_onPolicyDocReceived);
   }
 
   @override
   void dispose() {
+    policyDocReceivedTick.removeListener(_onPolicyDocReceived);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _onPolicyDocReceived() {
+    ref.read(homeControllerProvider.notifier).refresh();
   }
 
   @override
@@ -161,7 +171,15 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
   void _openSharing(Poliza poliza) {
     context.push(
       '/vehiculo-compartido/${poliza.id}',
-      extra: (label: poliza.label, patente: poliza.patente),
+      extra: (label: poliza.label, patente: poliza.patente ?? ''),
+    );
+  }
+
+  void _openDocuments(Poliza poliza) {
+    showPolicyDocumentsSheet(
+      context,
+      polizaId: poliza.id,
+      label: poliza.label,
     );
   }
 
@@ -230,6 +248,7 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
               expanded: _expanded.contains('p:${bundle.polizasPropias[i].id}'),
               onToggle: () => _toggle('p:${bundle.polizasPropias[i].id}'),
               onShareVehicle: () => _openSharing(bundle.polizasPropias[i]),
+              onDownloadDocs: () => _openDocuments(bundle.polizasPropias[i]),
               highlight: i == 0,
             ),
             if (i < bundle.polizasPropias.length - 1)
@@ -377,13 +396,6 @@ class _EmptyState extends StatelessWidget {
           'Cuando tengas una, aparece acá.',
           style:
               Theme.of(context).textTheme.bodyLarge?.copyWith(color: c.paperDim),
-        ),
-        const SizedBox(height: 24),
-        OutlinePill(
-          label: 'Ver Style Gallery',
-          size: PillSize.lg,
-          dot: true,
-          onTap: () => GoRouter.of(context).push('/style-gallery'),
         ),
       ],
     );

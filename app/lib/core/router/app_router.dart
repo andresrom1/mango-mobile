@@ -9,7 +9,6 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/claim/presentation/claim_screen.dart';
-import '../../features/dev/style_gallery.dart';
 import '../../features/documents/presentation/documents_screen.dart';
 import '../../features/emergency/presentation/contacts_screen.dart';
 import '../../features/emergency/presentation/emergency_screen.dart';
@@ -140,11 +139,6 @@ GoRouter router(Ref ref) {
             patente: extra?.patente ?? '',
           );
         },
-      ),
-      GoRoute(
-        path: '/style-gallery',
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (_, _) => const StyleGalleryScreen(),
       ),
     ],
   );

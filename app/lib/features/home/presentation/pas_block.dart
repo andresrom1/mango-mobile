@@ -15,12 +15,16 @@ class PasBlock extends StatelessWidget {
   final Pas pas;
 
   Future<void> _call() async {
-    final uri = Uri(scheme: 'tel', path: pas.phone);
+    final phone = pas.phone;
+    if (phone == null) return;
+    final uri = Uri(scheme: 'tel', path: phone);
     await launchUrl(uri);
   }
 
   Future<void> _whatsapp() async {
-    final uri = Uri.parse('https://wa.me/${pas.waMePhone}');
+    final waMePhone = pas.waMePhone;
+    if (waMePhone == null) return;
+    final uri = Uri.parse('https://wa.me/$waMePhone');
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
@@ -73,37 +77,43 @@ class PasBlock extends StatelessWidget {
                   children: [
                     Text(pas.name,
                         style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Mat. ${pas.matricula}',
-                      style: TextStyle(
-                        fontFamily: MangoFonts.mono,
-                        fontSize: 11,
-                        color: c.paperDim,
-                        letterSpacing: 0.8,
+                    // La matrícula puede no estar cargada en el PAS real.
+                    if (pas.matricula != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'Mat. ${pas.matricula}',
+                        style: TextStyle(
+                          fontFamily: MangoFonts.mono,
+                          fontSize: 11,
+                          color: c.paperDim,
+                          letterSpacing: 0.8,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: MangoButton(
-                  label: 'Llamar',
-                  icon: Icons.call_rounded,
-                  variant: MangoButtonVariant.outline,
-                  height: 48,
-                  onTap: _call,
+          // Sin teléfono no hay canal que ofrecer: ocultamos ambos CTAs.
+          if (pas.phone != null) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: MangoButton(
+                    label: 'Llamar',
+                    icon: Icons.call_rounded,
+                    variant: MangoButtonVariant.outline,
+                    height: 48,
+                    onTap: _call,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              _WhatsappButton(onTap: _whatsapp),
-            ],
-          ),
+                const SizedBox(width: 10),
+                _WhatsappButton(onTap: _whatsapp),
+              ],
+            ),
+          ],
         ],
       ),
     );

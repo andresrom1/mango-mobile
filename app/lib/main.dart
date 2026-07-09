@@ -1,12 +1,31 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'features/emergency/application/location_tracker.dart';
+import 'features/home/application/policy_document_messaging.dart';
 import 'features/weather/application/weather_messaging.dart';
 import 'firebase_options.dart';
+
+/// Handler **único** del isolate de background de FCM. DEBE ser top-level y
+/// anotado con vm:entry-point para que el engine lo encuentre. FCM solo admite
+/// un `onBackgroundMessage`, así que ruteamos por `type` a cada feature (el
+/// push silencioso del clima y el de "documento nuevo" llegan por acá con la
+/// app cerrada / en segundo plano).
+@pragma('vm:entry-point')
+Future<void> fcmBackgroundHandler(RemoteMessage message) async {
+  // El isolate de background arranca limpio: hay que inicializar Firebase.
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  switch (message.data['type']) {
+    case 'acp':
+      await processAcpBackgroundData(message.data);
+    case 'policy_document':
+      await processPolicyDocumentData(message.data);
+  }
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,9 +40,17 @@ Future<void> main() async {
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
+    // Handler único de background para todos los pushes data-only. Se registra
+    // antes de los init de cada feature.
+    FirebaseMessaging.onBackgroundMessage(fcmBackgroundHandler);
+
     // Feature 4.4 — suscribe al topic acp-ar y registra los handlers del push
     // silencioso. Depende de Firebase ya inicializado.
     await WeatherMessaging.init();
+
+    // Documentación de póliza (doc v3 §3) — foreground listener + notificación
+    // local. La suscripción al topic `account-{id}` la dispara el login.
+    await PolicyDocumentMessaging.init();
   } catch (e) {
     debugPrint('⚠️  Firebase init falló: $e');
     debugPrint('    Corré `flutterfire configure` desde app/ para generar firebase_options.dart.');

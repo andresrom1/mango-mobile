@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_state.dart';
 import '../domain/home_bundle.dart';
+import '../domain/policy_document.dart';
 import 'home_cache.dart';
 import 'polizas_api.dart';
 
@@ -39,6 +40,11 @@ class PolizasRepository {
     }
     return bundle;
   }
+
+  /// Documentos de una póliza. Va siempre a red: las URLs firmadas expiran
+  /// (~15 min) y no tiene sentido cachearlas (doc v3 §1.3).
+  Future<List<PolicyDocument>> getDocumentos(int polizaId) =>
+      api.fetchDocumentos(polizaId);
 
   /// Limpia el cache local — invocar al cerrar sesión.
   Future<void> clearCache() => db.clearHomeSnapshots();

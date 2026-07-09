@@ -36,7 +36,7 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen>
     (
       n: '04',
       text:
-          'Pedile DNI, autorización para circular y datos del seguro al tercero',
+          'Pedile el teléfono, DNI, y datos del seguro al tercero',
     ),
     (
       n: '05',
@@ -204,7 +204,7 @@ class _ClaimBody extends StatelessWidget {
     ClaimState s,
     Future<void> Function(String phone) onCallPas,
   ) {
-    final ({String name, String phone})? pas = switch (s) {
+    final ({String name, String? phone})? pas = switch (s) {
       ClaimInitial(:final pas) => (name: pas.name, phone: pas.phone),
       ClaimSubmitting(:final pas) => (name: pas.name, phone: pas.phone),
       ClaimNotified(:final report) => (
@@ -213,14 +213,17 @@ class _ClaimBody extends StatelessWidget {
         ),
       ClaimNoPas() => null,
     };
+    // Sin PAS o sin teléfono no podemos ofrecer la llamada.
     if (pas == null) return null;
+    final phone = pas.phone;
+    if (phone == null) return null;
     return MangoButton(
       label: 'Llamar a ${pas.name.split(' ').first}',
       icon: Icons.call_rounded,
       variant: s is ClaimNotified
           ? MangoButtonVariant.filled
           : MangoButtonVariant.outline,
-      onTap: () => onCallPas(pas.phone),
+      onTap: () => onCallPas(phone),
     );
   }
 }

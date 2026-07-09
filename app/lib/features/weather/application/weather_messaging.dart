@@ -1,11 +1,9 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
-import '../../../firebase_options.dart';
 import '../data/acp_dedup_store.dart';
 import '../data/acp_history_store.dart';
 import '../data/acp_local_notifier.dart';
@@ -69,15 +67,11 @@ Future<AcpResult?> _handleAcpData(
   return result;
 }
 
-/// Handler del isolate de background de FCM. DEBE ser top-level y anotado con
-/// vm:entry-point para que el engine lo encuentre. Corre con la app cerrada o
-/// en segundo plano — ahí es donde Android entrega el push silencioso.
-@pragma('vm:entry-point')
-Future<void> weatherBackgroundHandler(RemoteMessage message) async {
-  // El isolate de background arranca limpio: hay que inicializar Firebase.
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  await _handleAcpData(message.data);
-}
+/// Procesa un data message de tipo "acp" desde el isolate de background. Lo
+/// invoca el handler unificado de FCM (`main.dart`), que rutea por `type`.
+/// Firebase ya quedó inicializado por ese handler.
+Future<void> processAcpBackgroundData(Map<String, dynamic> data) =>
+    _handleAcpData(data);
 
 /// Inicialización del feature 4.4 del lado del cliente. Se llama una vez al
 /// arrancar la app, después de `Firebase.initializeApp`.
@@ -116,8 +110,8 @@ class WeatherMessaging {
     // Fan-out por topic: el backend nunca conoce a este device.
     await messaging.subscribeToTopic(_topic);
 
-    // Background / app cerrada.
-    FirebaseMessaging.onBackgroundMessage(weatherBackgroundHandler);
+    // El handler de background (app cerrada / segundo plano) es **único** para
+    // toda la app y se registra en `main.dart` (rutea por `type`).
 
     // App en foreground: el SO no despierta el background handler, lo
     // procesamos acá mismo, reutilizando el notifier con handler de tap.

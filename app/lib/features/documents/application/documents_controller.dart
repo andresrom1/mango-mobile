@@ -121,7 +121,10 @@ List<VehicleSuggestion> vehicleSuggestions(Ref ref) {
 
   final candidatas = <String, String>{}; // patente → label
   for (final p in home.polizasPropias) {
-    candidatas[p.patente.toUpperCase()] = p.label;
+    // Sin patente no hay atajo que ofrecer (dato real puede no traerla).
+    final patente = p.patente;
+    if (patente == null) continue;
+    candidatas[patente.toUpperCase()] = p.label;
   }
   for (final s in home.riesgosCompartidos) {
     candidatas.putIfAbsent(s.patente.toUpperCase(), () => s.label);

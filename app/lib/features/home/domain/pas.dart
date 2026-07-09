@@ -14,16 +14,20 @@ class Pas {
 
   final int id;
   final String name;
-  final String matricula;
-  final String phone;
+
+  /// Nullables: el backend los deriva del User del PAS (`pasMatricula()` /
+  /// `pasPhone()`), que en datos reales puede no tenerlos cargados. Regla
+  /// "cero datos inventados": si no vienen, la UI no los muestra.
+  final String? matricula;
+  final String? phone;
   final String? avatarUrl;
 
   factory Pas.fromJson(Map<String, dynamic> json) {
     return Pas(
       id: json['id'] as int,
       name: json['name'] as String,
-      matricula: json['matricula'] as String,
-      phone: json['phone'] as String,
+      matricula: json['matricula'] as String?,
+      phone: json['phone'] as String?,
       avatarUrl: json['avatar_url'] as String?,
     );
   }
@@ -36,6 +40,7 @@ class Pas {
         'avatar_url': avatarUrl,
       };
 
-  /// Phone normalizado para `wa.me/` — sin `+` ni separadores.
-  String get waMePhone => phone.replaceAll(RegExp(r'[^0-9]'), '');
+  /// Phone normalizado para `wa.me/` — sin `+` ni separadores. Null si el PAS
+  /// no tiene teléfono cargado (no hay canal de WhatsApp que abrir).
+  String? get waMePhone => phone?.replaceAll(RegExp(r'[^0-9]'), '');
 }
