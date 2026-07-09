@@ -4,14 +4,14 @@
 /// La base URL se puede sobreescribir en tiempo de compilación:
 ///   flutter run --dart-define=MANGO_API_BASE_URL=http://otra-ip:puerto
 ///
-/// Default: túnel ngrok del backend de dev (Andrés). Sirve desde cualquier red
-/// (datos móviles incluidos), así los links compartidos (tracking, invitaciones)
-/// abren fuera de la WiFi. Para LAN directa: `--dart-define=MANGO_API_BASE_URL=http://192.168.0.15:8001`.
+/// Default: backend de producción en mangobroker.com.ar. Sobreescribible en
+/// tiempo de compilación para dev local:
+///   flutter run --dart-define=MANGO_API_BASE_URL=http://192.168.0.15:8001
 /// Para emulador Android: `http://10.0.2.2:8001`; iOS Simulator: `http://127.0.0.1:8001`.
 abstract final class EnvConfig {
   static const String apiBaseUrl = String.fromEnvironment(
     'MANGO_API_BASE_URL',
-    defaultValue: 'https://uningested-danial-tumulose.ngrok-free.dev',
+    defaultValue: 'https://mangobroker.com.ar',
   );
 
   /// Prefijo de las rutas mobile en el backend.

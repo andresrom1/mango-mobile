@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "760682999407-9n1v8egfbjmo17n5aq8382tvtb4sbnd5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ar.com.mangobroker.mango_mobile",
+            "certificate_hash": "dbb72f6b2d6a33544bb2524304f687f479845fed"
+          }
+        },
+        {
           "client_id": "760682999407-llq00kft2rhq87vpcd4id46ic5mhmsv8.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
