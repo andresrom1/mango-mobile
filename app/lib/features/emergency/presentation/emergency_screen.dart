@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -9,17 +11,24 @@ import '../../../core/theme/mango_tokens.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../application/emergency_controller.dart';
 import '../application/emergency_state.dart';
+import '../domain/emergency_contact.dart';
 import '../domain/emergency_tracking.dart';
 
-/// "Necesito Ayuda" — spec v2 §4.3.
+/// "Necesito Ayuda" — spec v3 §4.3.
 ///
-/// Pantalla full pusheada (fuera del bottom nav) con los 4 estados:
-///  1. Estoy bien → ubicación estática a contactos.
-///  2. Necesito que vengan → tracking en tiempo real + Share del link.
-///  3. 911 → `tel:911` + (por defecto) aviso a contactos.
-///  4. Dejar de compartir → revoca el tracking.
+/// Feature de emergencia **personal** (no patrimonial; los choques van a
+/// Siniestro). Rediseño: en vez de un menú de severidades que obliga a
+/// auto-clasificarse —algo que la persona en pánico hace peor— el screen lidera
+/// con UNA acción primaria ("Necesito ayuda" → tracking en vivo) más el 911
+/// siempre accesible. Los contactos de confianza son el ancla superior: sin
+/// ellos el aviso no le llega a nadie.
 ///
-/// El 911 está siempre visible y accesible aunque falle la carga de contactos.
+///  - **911** → `tel:911` + (por defecto) aviso a contactos. Siempre visible.
+///  - **Necesito ayuda** → tracking en tiempo real + WhatsApp a contactos.
+///  - **Dejar de compartir** → revoca el tracking (solo con tracking activo).
+///
+/// El permiso de ubicación "todo el tiempo" se concede en frío (acá, vía el
+/// aviso de readiness), nunca con un diálogo del sistema en plena crisis.
 class EmergencyScreen extends ConsumerStatefulWidget {
   const EmergencyScreen({super.key});
 
@@ -30,11 +39,17 @@ class EmergencyScreen extends ConsumerStatefulWidget {
 class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
     with WidgetsBindingObserver {
   bool _busy = false;
+  String? _busyLabel;
+
+  /// Falta el permiso de ubicación background → el tracking no podría sostenerse.
+  /// Se resuelve en frío, antes de cualquier emergencia.
+  bool _missingPermission = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _checkPermission();
   }
 
   @override
@@ -45,10 +60,32 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
-    // El tracking pudo expirar (4hs) mientras la app estaba en background.
+    // Al volver del background: el tracking pudo expirar (4hs) y el usuario pudo
+    // haber tocado el permiso en Ajustes.
     if (lifecycle == AppLifecycleState.resumed) {
       ref.read(emergencyControllerProvider.notifier).refresh();
+      _checkPermission();
     }
+  }
+
+  Future<void> _checkPermission() async {
+    final granted = await Permission.locationAlways.isGranted;
+    if (mounted) setState(() => _missingPermission = !granted);
+  }
+
+  /// Concede el permiso en frío: pide ubicación → la escala a "todo el tiempo"
+  /// y, si el SO lo manda a Ajustes (Android 11+), lo abre. Nunca corre en crisis.
+  Future<void> _activatePermissions() async {
+    if (!await Permission.location.serviceStatus.isEnabled) {
+      _snack('Activá el GPS del teléfono para poder usar Necesito ayuda.');
+      return;
+    }
+    final fg = await Permission.location.request();
+    if (fg.isGranted) await Permission.locationAlways.request();
+    if (!await Permission.locationAlways.isGranted) {
+      await openAppSettings();
+    }
+    await _checkPermission();
   }
 
   void _snack(String message) {
@@ -59,11 +96,19 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
   }
 
   /// Corre una acción asíncrona del controller mostrando overlay de progreso.
-  Future<void> _run(Future<String?> Function() action) async {
+  Future<void> _run(Future<String?> Function() action, {String? busyLabel}) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _busyLabel = busyLabel;
+    });
     final error = await action();
-    if (mounted) setState(() => _busy = false);
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _busyLabel = null;
+      });
+    }
     if (error != null) _snack(error);
   }
 
@@ -75,7 +120,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
     await launchUrl(Uri(scheme: 'tel', path: '911'));
 
     // Por defecto (checkbox destildado) también avisamos a los contactos
-    // con ubicación estática (Estado 1), sin frenar la llamada.
+    // con ubicación estática, sin frenar la llamada.
     if (notifyContacts) {
       final error =
           await ref.read(emergencyControllerProvider.notifier).sendImBien();
@@ -132,10 +177,14 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
       ),
     );
     if (ok == true) {
-      await _run(() =>
-          ref.read(emergencyControllerProvider.notifier).stopSharing());
+      await _run(
+        () => ref.read(emergencyControllerProvider.notifier).stopSharing(),
+        busyLabel: 'Cortando el envío…',
+      );
     }
   }
+
+  Emergency911Band _band() => Emergency911Band(onTap: _on911);
 
   @override
   Widget build(BuildContext context) {
@@ -166,37 +215,39 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                 child: HairlineHeader(overline: 'SOS', label: 'Necesito ayuda'),
               ),
               const SizedBox(height: 20),
-              // El 911 siempre visible, aunque falle la carga de contactos.
-              Emergency911Band(onTap: _on911),
-              const SizedBox(height: 28),
-              async.when(
-                loading: () => Padding(
-                  padding: const EdgeInsets.only(top: 24),
-                  child: Center(
-                    child: CircularProgressIndicator(
-                        color: c.mango, strokeWidth: 2),
+              ...async.when(
+                loading: () => [
+                  _band(),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: Center(
+                      child: CircularProgressIndicator(
+                          color: c.mango, strokeWidth: 2),
+                    ),
                   ),
-                ),
-                error: (_, _) => _ContactsLoadError(
-                  onRetry: () =>
-                      ref.read(emergencyControllerProvider.notifier).refresh(),
-                ),
-                data: (data) => data.isSharing
-                    ? _SharingPanel(
+                ],
+                error: (_, _) => [
+                  _band(),
+                  const SizedBox(height: 24),
+                  _ContactsLoadError(
+                    onRetry: () =>
+                        ref.read(emergencyControllerProvider.notifier).refresh(),
+                  ),
+                ],
+                data: (data) {
+                  if (data.isSharing) {
+                    return [
+                      _band(),
+                      const SizedBox(height: 28),
+                      _SharingPanel(
                         tracking: data.activeTracking!,
                         onShare: () => _share(data.activeTracking!.trackingUrl),
                         onStop: _confirmStop,
-                      )
-                    : _ActionsPanel(
-                        data: data,
-                        onImBien: () => _run(() => ref
-                            .read(emergencyControllerProvider.notifier)
-                            .sendImBien()),
-                        onStartSharing: () => _run(() => ref
-                            .read(emergencyControllerProvider.notifier)
-                            .startSharing()),
-                        onConfigContacts: () => context.push('/ayuda/contactos'),
                       ),
+                    ];
+                  }
+                  return _coldChildren(data);
+                },
               ),
             ],
           ),
@@ -204,58 +255,252 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
             ColoredBox(
               color: Colors.black.withValues(alpha: 0.4),
               child: Center(
-                child: CircularProgressIndicator(color: c.mango, strokeWidth: 2),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: c.mango, strokeWidth: 2),
+                    if (_busyLabel != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        _busyLabel!,
+                        style: TextStyle(
+                          fontFamily: MangoFonts.ui,
+                          fontSize: 14,
+                          color: c.paper,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
         ],
       ),
     );
   }
+
+  /// Estado en frío (sin tracking): ancla de contactos → readiness → 911 →
+  /// acción primaria.
+  List<Widget> _coldChildren(EmergencyData data) {
+    return [
+      if (data.hasContacts)
+        _ContactsAnchor(
+          contacts: data.contacts,
+          onTap: () => context.push('/ayuda/contactos'),
+        )
+      else
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
+          child: _NoContactsWarning(
+            onConfig: () => context.push('/ayuda/contactos'),
+          ),
+        ),
+      if (_missingPermission)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 16, 22, 0),
+          child: _PermissionWarning(onActivate: _activatePermissions),
+        ),
+      const SizedBox(height: 20),
+      _band(),
+      if (data.hasContacts) ...[
+        const SizedBox(height: 20),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          child: _NeedHelpButton(
+            onTap: () => _run(
+              () => ref.read(emergencyControllerProvider.notifier).startSharing(),
+              busyLabel: 'Avisando a tus contactos…',
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
 }
 
-/// Acciones cuando NO estamos compartiendo: Estado 1 + Estado 2 + contactos.
-class _ActionsPanel extends StatelessWidget {
-  const _ActionsPanel({
-    required this.data,
-    required this.onImBien,
-    required this.onStartSharing,
-    required this.onConfigContacts,
-  });
+/// Ancla superior: los contactos de confianza, con nombres reales. Es a la vez
+/// información (a quién le llega el aviso) y acceso al CRUD existente. El CRUD no
+/// se modifica desde acá: esta fila solo lee y navega.
+class _ContactsAnchor extends StatelessWidget {
+  const _ContactsAnchor({required this.contacts, required this.onTap});
 
-  final EmergencyData data;
-  final VoidCallback onImBien;
-  final VoidCallback onStartSharing;
-  final VoidCallback onConfigContacts;
+  final List<EmergencyContact> contacts;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!data.hasContacts)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 0, 22, 16),
-            child: _NoContactsWarning(onConfig: onConfigContacts),
+    final names = contacts.map((e) => e.name).join(' · ');
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: c.hairline),
+            bottom: BorderSide(color: c.hairline),
           ),
-        _ActionTile(
-          icon: Icons.check_circle_outline_rounded,
-          accent: c.ok,
-          title: 'Estoy bien, pero pasó algo',
-          subtitle: 'Enviamos a tu ubicación a tus contactos.',
-          onTap: data.hasContacts ? onImBien : null,
         ),
-        _ActionTile(
-          icon: Icons.my_location_rounded,
-          accent: c.mango,
-          title: 'Necesito que vengan',
-          subtitle:
-              'Compartí tu ubicación en tiempo real con tus contactos.',
-          onTap: data.hasContacts ? onStartSharing : null,
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Overline('Contactos de confianza'),
+                  const SizedBox(height: 6),
+                  Text(
+                    names,
+                    style: TextStyle(
+                      fontFamily: MangoFonts.ui,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: c.paper,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            Icon(Icons.edit_outlined, size: 20, color: c.paperDim),
+          ],
         ),
-        const SizedBox(height: 12),
-        _ContactsRow(count: data.contacts.length, onTap: onConfigContacts),
-      ],
+      ),
+    );
+  }
+}
+
+/// Acción primaria del screen: arranca el tracking en vivo. Tarjeta mango sólida
+/// (no una fila plana) para que se lea como "el botón", con copy que dice quién
+/// recibe el aviso y cómo.
+class _NeedHelpButton extends StatelessWidget {
+  const _NeedHelpButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: c.mango.withValues(alpha: 0.25),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Material(
+        color: c.mango,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Necesito ayuda',
+                        style: TextStyle(
+                          fontFamily: MangoFonts.display,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white,
+                          letterSpacing: -0.6,
+                          height: 1.0,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Tus contactos reciben un WhatsApp de Mango y siguen '
+                        'tu ubicación en vivo.',
+                        style: TextStyle(
+                          fontFamily: MangoFonts.ui,
+                          fontSize: 13.5,
+                          color: Colors.white.withValues(alpha: 0.92),
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Icon(Icons.my_location_rounded, color: Colors.white, size: 26),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Aviso de readiness: falta el permiso de ubicación background. Se resuelve
+/// acá, en frío — nunca con un diálogo del sistema en medio de la emergencia.
+class _PermissionWarning extends StatelessWidget {
+  const _PermissionWarning({required this.onActivate});
+
+  final VoidCallback onActivate;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.warn.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.warn.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, size: 18, color: c.warn),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Falta un permiso para que funcione en una emergencia',
+                  style: TextStyle(
+                    fontFamily: MangoFonts.ui,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: c.paper,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Necesitamos ubicación "todo el tiempo" para poder compartir tu '
+            'posición aunque la app esté cerrada. Activalo ahora, con calma.',
+            style: TextStyle(
+              fontFamily: MangoFonts.ui,
+              fontSize: 13,
+              color: c.paperDim,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 12),
+          MangoButton(
+            label: 'Activar',
+            icon: Icons.lock_open_rounded,
+            height: 44,
+            onTap: onActivate,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -271,6 +516,14 @@ class _SharingPanel extends StatelessWidget {
   final EmergencyTracking tracking;
   final Future<void> Function() onShare;
   final VoidCallback onStop;
+
+  Future<void> _copyLink(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: tracking.trackingUrl));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(const SnackBar(content: Text('Enlace copiado')));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -316,12 +569,28 @@ class _SharingPanel extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: c.hairline),
             ),
-            child: Column(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Overline('Enlace de seguimiento'),
-                const SizedBox(height: 6),
-                MonoLine(tracking.trackingUrl, size: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Overline('Enlace de seguimiento'),
+                      const SizedBox(height: 6),
+                      MonoLine(tracking.trackingUrl, size: 12),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: () => _copyLink(context),
+                  icon: Icon(Icons.copy_rounded, size: 20, color: c.paperDim),
+                  tooltip: 'Copiar enlace',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
               ],
             ),
           ),
@@ -344,130 +613,7 @@ class _SharingPanel extends StatelessWidget {
   }
 }
 
-/// Tarjeta de acción (Estado 1 / Estado 2). Si [onTap] es null, se ve atenuada.
-class _ActionTile extends StatelessWidget {
-  const _ActionTile({
-    required this.icon,
-    required this.accent,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color accent;
-  final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final enabled = onTap != null;
-    return Opacity(
-      opacity: enabled ? 1 : 0.45,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: c.hairline)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: accent, size: 26),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontFamily: MangoFonts.display,
-                        fontSize: 24,
-                        color: c.paper,
-                        letterSpacing: -0.5,
-                        height: 1.05,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontFamily: MangoFonts.ui,
-                        fontSize: 13,
-                        color: c.paperDim,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Fila "Contactos de confianza (X/3)" → abre el CRUD.
-class _ContactsRow extends StatelessWidget {
-  const _ContactsRow({required this.count, required this.onTap});
-
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: c.hairline)),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.contacts_outlined, size: 20, color: c.paperDim),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Contactos de confianza',
-                    style: TextStyle(
-                      fontFamily: MangoFonts.ui,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: c.paper,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '$count de 3 configurados',
-                    style: TextStyle(
-                      fontFamily: MangoFonts.ui,
-                      fontSize: 12,
-                      color: c.paperDim,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(Icons.chevron_right, size: 20, color: c.paperFaint),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Aviso cuando no hay contactos: sin ellos, los Estados 1 y 2 no llegan a nadie.
+/// Aviso cuando no hay contactos: sin ellos, "Necesito ayuda" no llega a nadie.
 class _NoContactsWarning extends StatelessWidget {
   const _NoContactsWarning({required this.onConfig});
 
