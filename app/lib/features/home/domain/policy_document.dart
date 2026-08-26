@@ -7,6 +7,7 @@ enum PolicyDocumentKind {
   endoso('endoso', 'Endoso'),
   cupon('cupon', 'Cupón de pago'),
   circulationCard('circulation-card', 'Cédula de circulación'),
+  certificadoMercosur('certificado-mercosur', 'Certificado Mercosur'),
   otro('otro', 'Otro');
 
   const PolicyDocumentKind(this.wire, this.label);

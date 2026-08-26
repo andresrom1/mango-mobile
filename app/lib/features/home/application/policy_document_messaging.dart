@@ -176,6 +176,7 @@ class PolicyDocLocalNotifier {
         PolicyDocumentKind.endoso => 'un nuevo endoso',
         PolicyDocumentKind.cupon => 'un nuevo cupón de pago',
         PolicyDocumentKind.circulationCard => 'una nueva cédula de circulación',
+        PolicyDocumentKind.certificadoMercosur => 'un nuevo certificado Mercosur',
         PolicyDocumentKind.otro => 'un documento nuevo',
       };
 }
