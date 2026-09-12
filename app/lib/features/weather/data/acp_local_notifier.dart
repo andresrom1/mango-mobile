@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../../../core/notifications/notificaciones_locales.dart';
 import '../domain/acp_payload.dart';
-
-/// Payload que viaja en la notificación local para identificarla al tocarla.
-const acpNotificationPayload = 'acp';
 
 /// Notificación local del aviso meteo, disparada solo cuando el device está
 /// dentro del polígono (la decisión la toma AcpMessageProcessor).
@@ -22,24 +20,15 @@ class AcpLocalNotifier {
   static const _channelDesc =
       'Avisos a corto plazo del Servicio Meteorológico Nacional para tu zona.';
 
-  /// Construye e inicializa el plugin. Idempotente: se puede llamar tanto en
-  /// el arranque normal como al inicio del isolate de background.
+  /// Registra el canal Android y devuelve el notificador. Idempotente: se
+  /// puede llamar tanto en el arranque normal como en el isolate de background.
   ///
-  /// [onTap] se invoca cuando el usuario toca la notificación (solo aplica en
-  /// el isolate principal; en background el tap relanza la app).
-  static Future<AcpLocalNotifier> create({
-    void Function(String? payload)? onTap,
-  }) async {
+  /// **No inicializa el plugin.** Eso lo hace `initNotificacionesLocales()`,
+  /// una sola vez para toda la app: el plugin es un singleton y su
+  /// `initialize()` define un único callback de tap, así que dos features
+  /// inicializándolo por su cuenta se pisan entre sí.
+  static Future<AcpLocalNotifier> create() async {
     final plugin = FlutterLocalNotificationsPlugin();
-
-    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const ios = DarwinInitializationSettings();
-    await plugin.initialize(
-      settings: const InitializationSettings(android: android, iOS: ios),
-      onDidReceiveNotificationResponse: onTap == null
-          ? null
-          : (response) => onTap(response.payload),
-    );
 
     // Canal Android (necesario en API 26+). Crear de nuevo es no-op.
     await plugin
@@ -55,12 +44,6 @@ class AcpLocalNotifier {
         );
 
     return AcpLocalNotifier(plugin);
-  }
-
-  /// True si la app se abrió tocando una de estas notificaciones (cold start).
-  Future<bool> launchedFromNotification() async {
-    final details = await _plugin.getNotificationAppLaunchDetails();
-    return details?.didNotificationLaunchApp ?? false;
   }
 
   /// Muestra el aviso. El id de notificación deriva del cap:identifier para que
@@ -98,7 +81,7 @@ class AcpLocalNotifier {
           interruptionLevel: InterruptionLevel.timeSensitive,
         ),
       ),
-      payload: acpNotificationPayload,
+      payload: payloadNotificacionAcp,
     );
   }
 

@@ -1,9 +1,7 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../core/router/app_router.dart';
 import '../data/acp_dedup_store.dart';
 import '../data/acp_history_store.dart';
 import '../data/acp_local_notifier.dart';
@@ -20,27 +18,13 @@ const _topic = 'acp-ar';
 /// — el historial igual queda en disco y se lee al volver a foco.
 final acpProcessedNotifier = ValueNotifier<int>(0);
 
-/// Navega a la pestaña Alertas. Reintenta por frame hasta que el navigator raíz
-/// esté montado (cubre el caso de cold start al tocar la notificación).
-void _openAlertas() {
-  void tryGo() {
-    final ctx = rootNavigatorKey.currentContext;
-    if (ctx != null) {
-      ctx.go('/alertas');
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => tryGo());
-    }
-  }
-
-  tryGo();
-}
-
 /// Construye el pipeline con implementaciones reales y procesa el data message.
 ///
 /// Se usa tanto en foreground como en el isolate de background, por eso arma
 /// sus dependencias desde cero (sin Riverpod): SharedPreferences, geolocator y
 /// flutter_local_notifications funcionan en ambos contextos. En foreground se
-/// reutiliza el [notifier] ya inicializado (con el handler de tap).
+/// reutiliza el [notifier] que ya armó `init()`, para no volver a registrar el
+/// canal en cada mensaje.
 Future<AcpResult?> _handleAcpData(
   Map<String, dynamic> data, {
   AcpLocalNotifier? notifier,
@@ -85,10 +69,9 @@ class WeatherMessaging {
     // local no se muestra aunque el point-in-polygon dé dentro.
     await messaging.requestPermission();
 
-    // Notifier del isolate principal, con handler de tap → abre Alertas.
-    final notifier = await AcpLocalNotifier.create(
-      onTap: (_) => _openAlertas(),
-    );
+    // El canal Android del feature. El tap y el cold start los rutea
+    // `initNotificacionesLocales()`, que ya corrió en `main()`.
+    final notifier = await AcpLocalNotifier.create();
 
     // Refuerzo explícito de POST_NOTIFICATIONS vía el plugin local (la
     // notificación que mostramos es local, no del notification message de FCM).
@@ -102,11 +85,6 @@ class WeatherMessaging {
             IOSFlutterLocalNotificationsPlugin>()
         ?.requestPermissions(alert: true, badge: true, sound: true);
 
-    // Si la app se abrió tocando la notificación (cold start), ir a Alertas.
-    if (await notifier.launchedFromNotification()) {
-      _openAlertas();
-    }
-
     // Fan-out por topic: el backend nunca conoce a este device.
     await messaging.subscribeToTopic(_topic);
 
@@ -114,7 +92,7 @@ class WeatherMessaging {
     // toda la app y se registra en `main.dart` (rutea por `type`).
 
     // App en foreground: el SO no despierta el background handler, lo
-    // procesamos acá mismo, reutilizando el notifier con handler de tap.
+    // procesamos acá mismo, reutilizando el notifier ya armado.
     FirebaseMessaging.onMessage.listen((message) {
       _handleAcpData(message.data, notifier: notifier);
     });

@@ -1,17 +1,13 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../core/router/app_router.dart';
+import '../../../core/notifications/notificaciones_locales.dart';
 import '../domain/policy_document.dart';
 
 /// Prefijo del topic FCM por cuenta. El nombre real es `account-{user.id}`
 /// (doc v3 §3). El backend publica acá el push "documento nuevo".
 const _accountTopicPrefix = 'account-';
-
-/// Payload de la notificación local, para rutearla al tocarla.
-const _policyDocPayload = 'policy_document';
 
 /// Se incrementa cada vez que llega un push de documento en **foreground**. La
 /// Home lo escucha para refrescarse al instante (así aparece `tiene_documentos`
@@ -26,21 +22,6 @@ Future<void> subscribeToAccountTopic(int userId) =>
 /// Desuscribe al cerrar sesión, para no seguir recibiendo pushes de esa cuenta.
 Future<void> unsubscribeFromAccountTopic(int userId) =>
     FirebaseMessaging.instance.unsubscribeFromTopic('$_accountTopicPrefix$userId');
-
-/// Navega a Inicio. Reintenta por frame hasta que el navigator raíz esté
-/// montado (cubre cold start al tocar la notificación).
-void _openInicio() {
-  void tryGo() {
-    final ctx = rootNavigatorKey.currentContext;
-    if (ctx != null) {
-      ctx.go('/inicio');
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => tryGo());
-    }
-  }
-
-  tryGo();
-}
 
 /// Procesa el data message "documento nuevo". Filtra por `type`; ignora
 /// cualquier otro. Es data-only: no trae el PDF, solo avisa. La descarga real
@@ -73,14 +54,9 @@ class PolicyDocumentMessaging {
   const PolicyDocumentMessaging._();
 
   static Future<void> init() async {
-    final notifier = await PolicyDocLocalNotifier.create(
-      onTap: (_) => _openInicio(),
-    );
-
-    // Si la app se abrió tocando la notificación (cold start), ir a Inicio.
-    if (await notifier.launchedFromNotification()) {
-      _openInicio();
-    }
+    // El canal Android del feature. El tap y el cold start los rutea
+    // `initNotificacionesLocales()`, que ya corrió en `main()`.
+    final notifier = await PolicyDocLocalNotifier.create();
 
     // Foreground: el SO no despierta el background handler; procesamos acá.
     FirebaseMessaging.onMessage.listen((message) {
@@ -101,21 +77,13 @@ class PolicyDocLocalNotifier {
   static const _channelDesc =
       'Avisos cuando tu Productor carga un documento nuevo en tu póliza.';
 
-  /// Construye e inicializa el plugin. Idempotente: sirve tanto en el arranque
-  /// normal como al inicio del isolate de background.
-  static Future<PolicyDocLocalNotifier> create({
-    void Function(String? payload)? onTap,
-  }) async {
+  /// Registra el canal Android y devuelve el notificador. Idempotente: sirve
+  /// tanto en el arranque normal como en el isolate de background.
+  ///
+  /// **No inicializa el plugin.** Eso lo hace `initNotificacionesLocales()`,
+  /// una sola vez para toda la app.
+  static Future<PolicyDocLocalNotifier> create() async {
     final plugin = FlutterLocalNotificationsPlugin();
-
-    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const ios = DarwinInitializationSettings();
-    await plugin.initialize(
-      settings: const InitializationSettings(android: android, iOS: ios),
-      onDidReceiveNotificationResponse: onTap == null
-          ? null
-          : (response) => onTap(response.payload),
-    );
 
     await plugin
         .resolvePlatformSpecificImplementation<
@@ -130,12 +98,6 @@ class PolicyDocLocalNotifier {
         );
 
     return PolicyDocLocalNotifier(plugin);
-  }
-
-  /// True si la app se abrió tocando una de estas notificaciones (cold start).
-  Future<bool> launchedFromNotification() async {
-    final details = await _plugin.getNotificationAppLaunchDetails();
-    return details?.didNotificationLaunchApp ?? false;
   }
 
   /// Muestra el aviso. El id deriva de póliza + kind para que una re-entrega
@@ -165,7 +127,7 @@ class PolicyDocLocalNotifier {
         android: androidDetails,
         iOS: const DarwinNotificationDetails(),
       ),
-      payload: _policyDocPayload,
+      payload: payloadNotificacionDocumento,
     );
   }
 

@@ -5,6 +5,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'core/notifications/notificaciones_locales.dart';
 import 'features/emergency/application/location_tracker.dart';
 import 'features/home/application/policy_document_messaging.dart';
 import 'features/weather/application/weather_messaging.dart';
@@ -19,6 +20,11 @@ import 'firebase_options.dart';
 Future<void> fcmBackgroundHandler(RemoteMessage message) async {
   // El isolate de background arranca limpio: hay que inicializar Firebase.
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // También arranca sin el plugin de notificaciones locales inicializado, y sin
+  // eso `show()` no muestra nada. Sin ruteo: acá no hay navigator al que ir.
+  await initNotificacionesLocales(conRuteo: false);
+
   switch (message.data['type']) {
     case 'acp':
       await processAcpBackgroundData(message.data);
@@ -43,6 +49,11 @@ Future<void> main() async {
     // Handler único de background para todos los pushes data-only. Se registra
     // antes de los init de cada feature.
     FirebaseMessaging.onBackgroundMessage(fcmBackgroundHandler);
+
+    // Dueño único del plugin de notificaciones locales: lo inicializa una sola
+    // vez y rutea por payload tanto el tap como el cold start. Va antes que los
+    // init de los features, que ya sólo registran su canal.
+    await initNotificacionesLocales();
 
     // Feature 4.4 — suscribe al topic acp-ar y registra los handlers del push
     // silencioso. Depende de Firebase ya inicializado.
