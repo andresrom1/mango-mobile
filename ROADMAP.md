@@ -27,7 +27,7 @@
 | 11 | Compartir MANGO (feature 4.7) | ✅ — card al pie del Home + share sheet nativo, E2E en device (2026-06-02) |
 | 12 | Entrega de documentación de póliza (descarga PDFs + push "documento nuevo") | 🚧 — descarga del PDF verificada en device contra `visred-sandbox` · falta la recepción del push `account-{id}` |
 | 13 | Identidad de la app (nombre + ícono + splash nativo) | ✅ — verificado en device Android (2026-09-21) · iOS sin verificar (ver bloqueantes) |
-| 14 | Publicación en Google Play | 🚧 — AAB firmado OK · borrado de cuenta verificado en device (2026-09-21) · falta cuenta de Play Console, ficha y smoke del release |
+| 14 | Publicación en Google Play | 🚧 — AAB firmado + smoke del release en device, sin crashes (2026-09-21) · assets y checklist listos · falta cuenta de Play Console, capturas y el deploy del backend |
 
 ### Backend mock disponible para consumo (al cierre de Fase 2)
 
@@ -906,8 +906,7 @@ URL web pública.
       no tiene la ruta. El orden importa y no perdona: si sale una versión de la app con el botón de
       baja antes de que el endpoint esté desplegado, todo el que actualice ve el mismo 404 que
       apareció en la primera prueba en device.
-- [ ] **Smoke test del build release en device** — nunca se hizo: todos los E2E de las fases
-      anteriores fueron en debug, y R8 más el tree-shaking rompen cosas que en debug andan.
+- [x] **Smoke test del build release en device — HECHO (2026-09-21).** Ver abajo.
 - [ ] **SHA-1 de la clave de firma de Play → Firebase.** Play re-firma el AAB con su propia clave;
       si esa huella no está en el proyecto `mango-broker`, **el login con Google falla para todo el
       que instale desde la Store** y no se ve hasta producción. La huella no existe hasta la primera
@@ -926,6 +925,54 @@ URL web pública.
 - [ ] Cuenta de Play Console + declaraciones (Seguridad de los datos, funciones financieras —
       MANGO declara **Seguros**, obligatoria para toda app—, permisos sensibles con video) + prueba
       cerrada.
+
+### Smoke test del build de release — 2026-09-21
+
+Todos los E2E de las fases anteriores habían sido en debug. Este es el primer recorrido sobre un
+binario con R8 y tree-shaking, en el Motorola Edge 50, con `logcat` capturando en paralelo para
+ver los errores que la UI se traga.
+
+Artefacto: APK de release `--split-per-abi` (arm64), firmado con la clave de upload
+(`dbb72f6b…`, la registrada en `google-services.json`), no debuggable, apuntando al backend local
+por ngrok para poder cubrir también la baja de cuenta. El `versionCode` sale `2005` porque
+`--split-per-abi` le antepone el índice de ABI; el AAB que se publica sigue en `5`.
+
+**Resultado: sin crashes.** Cero `FATAL` y cero excepciones de Dart en 3938 líneas. El ruido que
+aparece es del sistema (`MQD` y `KeymasterUtils` de Motorola, con 286 ocurrencias previas) o de
+WhatsApp, no de la app.
+
+| Flujo | Qué probaba en release | Evidencia |
+|---|---|---|
+| Arranque en frío | splash nativo, init de Firebase | sin errores |
+| Login con Google | la firma de release contra el SHA-1 de Firebase | `/auth/session status=200`, `user.id=6` |
+| Inicio, descarga de PDF, documentos | drift, `pdfx`, `image_picker` | sin errores |
+| Siniestro | POST y `tel:` | sin errores |
+| **Necesito Ayuda Estado 2** | `startLocationTrackerCallback` — isolate del foreground service | `FlutterGeolocator: There is still another flutter engine connected` = el motor propio del servicio enganchado |
+| **Eliminar cuenta** | drift + shared_prefs + filesystem juntos | verificado del lado servidor: 0 tokens huérfanos, 0 `shared_risks` activos, la cuenta ya no está |
+| Alertas en foreground | pipeline ACP completo | `🌦️ ACP procesado: AcpResult.notified` |
+| **Alertas con el proceso muerto** | `fcmBackgroundHandler` — el `vm:entry-point` más frágil | proceso cold-starteado por el push, **PID nuevo**, `AcpResult.notified`, sin excepciones |
+
+Los dos renglones en negrita son los que justificaban el ejercicio: son los `vm:entry-point` que
+el tree-shaking podría haberse comido, y los dos sobrevivieron. El de background se probó matando
+el proceso con `am kill` (no `force-stop`, que setea `FLAG_STOPPED` y haría que FCM ni entregue) y
+disparando `smn:test-push carlos-paz` con el device adentro del polígono.
+
+**La notificación se ve bien** — confirmado a ojo en el device: el ícono chico es la silueta del
+mango, no el cuadrado blanco. O sea `ic_stat_mango` también sobrevivió al shrinking de recursos,
+que era la otra forma de reintroducir la regresión que la Fase 13 había arreglado.
+
+#### Deuda encontrada (menor, no bloquea)
+
+`AuthController.deleteAccount()` deja una **carrera**: 1,3 s después del `DELETE` salió un
+`GET /polizas` que volvió `401`. Es una actualización del Home corriendo mientras se limpia lo
+local, porque `state = AuthUnauthenticated()` se setea recién al final. El desenlace es correcto
+—el 401 se traga y el usuario termina deslogueado, y **no** hubo `/auth/session` después, así que
+la cuenta no se recrea— pero es una request al pedo contra una cuenta que ya no existe.
+
+El arreglo no es mover el `state` y ya: `documentsRepositoryProvider` saca el email del
+`authController`, así que adelantarlo dejaría `wipeForCurrentAccount()` sin email y en no-op.
+Habría que construir el `DocumentsRepository` con el email ya capturado —como se hace con los
+otros stores— y recién ahí adelantar el cambio de estado.
 
 ### Notas de entorno (no son del producto)
 
