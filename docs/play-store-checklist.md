@@ -259,29 +259,151 @@ Aplica porque la cuenta de desarrollador es **personal** y se creó después del
 
 ---
 
-## 6. Orden de operaciones
+## 6. Paso a paso en Play Console
 
-El orden no es decorativo: dos de estos pasos rompen producción si se hacen tarde.
+Los nombres exactos de los menús se mueven cada tanto; lo que no se mueve es el orden. **Dos de
+estos pasos rompen producción si se hacen tarde** y están marcados como tales.
 
-1. **Crear la cuenta de desarrollador** (USD 25) y pasar la verificación de identidad. Arrancá por
-   acá: los tiempos de verificación no los controlamos y pueden ser días.
-2. **Desplegar el backend a producción.** Hoy `DELETE /api/mobile/v1/auth/account` devuelve 404 en
-   `mangobroker.com.ar`. El backend va **siempre antes** que la app.
-3. Sembrar la cuenta demo del revisor en producción (§2).
-4. Crear la app en Play Console y subir el AAB a **prueba interna**.
-5. **Agregar en Firebase el SHA-1 de la clave de firma de Play.** Play re-firma el AAB con su
-   propia clave, no con la nuestra. Si esa huella no está en el proyecto `mango-broker`, **el
-   login con Google falla para todo el que instale desde la Store**, y no se ve hasta producción.
-   La huella recién existe después de la primera subida: Play Console → Prueba y lanzamiento →
-   Integridad de la app → certificado de la clave de firma → copiar SHA-1 y SHA-256 → pegarlos en
-   Firebase → bajar el `google-services.json` nuevo → reemplazar
-   `app/android/app/google-services.json` → rebuild → resubir.
-6. **Smoke test del build de release en device.** Todos los E2E de las fases anteriores fueron en
-   debug; R8 y el tree-shaking de íconos rompen cosas que en debug andan. Recorrer: login, Inicio,
-   descarga de PDF, siniestro, ayuda, alertas (`php artisan smn:test-push carlos-paz`), documentos
-   y borrado de cuenta.
-7. Completar ficha, Contenido de la app, Seguridad de los datos y las dos declaraciones de
-   permisos (§1–§4).
-8. Grabar y subir el video de ubicación en segundo plano.
-9. Prueba cerrada con los 12 testers, 14 días (§5).
-10. Pedir acceso a producción → revisión → publicar.
+### Paso 1 · Crear la cuenta de desarrollador
+
+En [play.google.com/console/signup](https://play.google.com/console/signup), con la cuenta de
+Google que va a ser **dueña de la app para siempre**. Pensá cuál usás: migrar la titularidad
+después es un trámite, no un click.
+
+Elegís **Personal**. Tené a mano:
+
+- Un **documento de identidad oficial** y una **tarjeta de crédito**, los dos a tu nombre legal.
+  Google los cruza para verificar identidad.
+- El pago único de **USD 25**.
+- Un **perfil de pagos de Google**: podés usar uno que ya tengas o crear uno nuevo en el momento.
+- **Un Android a mano.** Las cuentas personales nuevas tienen que verificar que tenés acceso a un
+  dispositivo, y eso se hace desde la **app móvil de Play Console**, no desde la web. Instalala en
+  el Motorola antes de empezar.
+
+El **nombre de desarrollador** es público y aparece en la ficha. Para esto va
+`Mango Broker de Seguros`.
+
+> La verificación puede tardar días y no depende de nosotros. Arrancá por acá y hacé el resto en
+> paralelo.
+
+**Última oportunidad de reconsiderar el tipo de cuenta.** Una cuenta de **organización** está
+exenta del requisito de 12 testers × 14 días del Paso 10 — o sea te ahorra tres semanas de
+calendario— pero exige un número **D-U-N-S**, que también tarda en salir. Si ya tenés D-U-N-S o lo
+conseguís rápido, la cuenta de organización probablemente publique antes. Si no, seguí con personal.
+
+### Paso 2 · Desplegar el backend — **rompe producción si se hace tarde**
+
+Antes de tocar nada de la app. Hoy `DELETE /api/mobile/v1/auth/account` devuelve **404** en
+`mangobroker.com.ar`; el código ya está mergeado en `main` de `workflow-assistant`, falta el
+deploy. Confirmalo con:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -X DELETE -H "Accept: application/json" https://mangobroker.com.ar/api/mobile/v1/auth/account
+```
+
+Tiene que dar **401** (la ruta existe y pide sesión), no 404. Si sale una versión de la app con el
+botón de baja antes de este deploy, todo el que actualice ve un error.
+
+Aprovechá el mismo deploy para verificar que el **scheduler y el queue** estén corriendo en
+producción: sin eso no se publican los avisos del SMN. Es deuda anotada desde la Fase 4.
+
+### Paso 3 · Sembrar la cuenta demo del revisor
+
+Ver §2. Creás una cuenta de Google dedicada y en el backend de **producción** le dejás un
+`Customer` con ese correo, un `Risk` y una `Poliza` vigente. Sin esto el revisor entra y ve la app
+vacía.
+
+### Paso 4 · Crear la app en Play Console
+
+*Todas las apps → Crear app.* Lo que te va a pedir:
+
+| Campo | Valor |
+|---|---|
+| Nombre de la app | `MANGO — Seguro de auto` |
+| Idioma predeterminado | Español (Argentina) |
+| App o juego | App |
+| Gratis o de pago | **Gratis** — no se puede cambiar a pago después |
+
+Más las declaraciones de que cumplís las políticas y las leyes de exportación de EE.UU.
+
+### Paso 5 · Subir el primer AAB a prueba interna
+
+*Prueba y lanzamiento → Pruebas → Prueba interna → Crear un lanzamiento.*
+
+Acá es donde se activa **Play App Signing**: aceptalo. Google se queda con la clave de firma real
+y `mango-release.jks` pasa a ser solo la clave de **subida**. Esto es lo que hace necesario el
+paso siguiente.
+
+Subís `app/build/app/outputs/bundle/release/app-release.aab`. Las notas de la versión pueden ser
+tan simples como *"Primera versión."*.
+
+### Paso 6 · SHA-1 de Play en Firebase — **rompe producción si se hace tarde**
+
+Apenas termina la subida del Paso 5.
+
+1. *Prueba y lanzamiento → Integridad de la app → Certificado de la clave de firma de la app.*
+2. Copiá el **SHA-1** y el **SHA-256**.
+3. Firebase Console → proyecto `mango-broker` → configuración del proyecto → la app Android →
+   **Agregar huella digital**, las dos.
+4. Descargá el `google-services.json` nuevo y reemplazá `app/android/app/google-services.json`.
+5. `cd app && flutter build appbundle --release` y volvé a subir.
+
+Si te salteás esto, **el login con Google falla para todo el que instale desde la Play Store** y
+no te enterás hasta que alguien te lo reporte: en tu teléfono, con el APK firmado por vos, anda
+perfecto. Es el error clásico.
+
+### Paso 7 · Capturas de pantalla
+
+Del **device físico**, con el build de release instalado. Mínimo 2, mejor 4–6. Las que cuentan la
+historia: Inicio con una póliza, Tuve un Siniestro, Alertas y Documentación.
+
+Desde la terminal, con el teléfono en la pantalla que quieras:
+
+```bash
+adb exec-out screencap -p > captura-1.png
+```
+
+### Paso 8 · Ficha de la tienda
+
+*Crecimiento → Presencia en Play Store → Ficha de Play Store principal.* Pegás los textos y los
+gráficos de §1.
+
+### Paso 9 · Contenido de la app
+
+*Política → Contenido de la app.* Es una lista de formularios y hay que completarlos todos. Las
+respuestas están en §2, §3 y §4:
+
+- Política de privacidad
+- Acceso a la app → **credenciales de la cuenta demo del Paso 3**
+- Anuncios → No
+- Clasificación de contenido → cuestionario IARC
+- Público objetivo → **solo 18+**
+- Seguridad de los datos → la tabla de §3
+- Declaración de funciones financieras → **Seguros**
+- Permisos sensibles → **las dos declaraciones** de §4, con el video de background location
+
+El video subilo a YouTube como **no listado** y pegá el link; no se sube el archivo.
+
+### Paso 10 · Prueba cerrada: 12 testers, 14 días
+
+*Prueba y lanzamiento → Pruebas → Prueba cerrada.*
+
+Creás la pista, cargás la lista de correos y compartís el **link de aceptación** que te da Play.
+
+- **Juntá los 12 correos de Google antes de arrancar.** El reloj empieza cuando están los 12; si
+  el grupo baja de ese número, el conteo se resiente.
+- No alcanza con que figuren en la lista: tienen que **aceptar la invitación e instalar**.
+- Son 14 días **corridos**. Es calendario puro, no hay forma de apurarlo.
+
+### Paso 11 · Pedir acceso a producción
+
+Cumplidos los 14 días, aparece el botón en el panel. Google revisa la solicitud —es una revisión
+aparte de la de la app— y puede pedir información sobre cómo probaste.
+
+### Paso 12 · Lanzamiento a producción
+
+*Prueba y lanzamiento → Producción → Crear un lanzamiento.* Subís el AAB (el mismo del Paso 6, ya
+con el `google-services.json` corregido), completás las notas y enviás a revisión.
+
+**Antes de apretar enviar**, que estén las tres cosas del Paso 2, 3 y 6: backend desplegado,
+cuenta demo sembrada y SHA-1 de Play en Firebase.
