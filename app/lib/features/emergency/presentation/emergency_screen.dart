@@ -421,7 +421,7 @@ class _NeedHelpButton extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Tus contactos reciben un WhatsApp de Mango y siguen '
+                        'Tus contactos reciben un WhatsApp de MANGO y siguen '
                         'tu ubicación en vivo.',
                         style: TextStyle(
                           fontFamily: MangoFonts.ui,
