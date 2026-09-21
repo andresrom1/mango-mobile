@@ -58,8 +58,14 @@ class AuthApi {
   /// que su cuenta ya no existe.
   Future<void> deleteAccount() async {
     try {
+      debugPrint('[AuthApi] DELETE /auth/account');
       await _dio.delete<void>('/auth/account');
     } on DioException catch (e) {
+      // Sin esto, un backend viejo (404 porque la ruta todavía no está
+      // desplegada) se ve igual que un 500: "Algo salió mal" y a adivinar.
+      debugPrint('[AuthApi] /auth/account type=${e.type}');
+      debugPrint('[AuthApi] /auth/account status=${e.response?.statusCode}');
+      debugPrint('[AuthApi] /auth/account data=${e.response?.data}');
       throw _mapError(e);
     }
   }
