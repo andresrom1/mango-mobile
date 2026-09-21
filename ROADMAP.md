@@ -903,7 +903,15 @@ URL web pública.
       si esa huella no está en el proyecto `mango-broker`, **el login con Google falla para todo el
       que instale desde la Store** y no se ve hasta producción. La huella no existe hasta la primera
       subida: se copia de Integridad de la app y se agrega en Firebase, después rebuild y resubida.
-- [ ] Assets de la ficha (ícono 512×512, gráfico destacado 1024×500, capturas) y textos.
+- [x] **Assets y checklist de la ficha — HECHO (2026-09-21).** El generador de íconos
+      (`app/tool/icons/build-icons.mjs`) ganó un target de Play: `store/play/icono-512.png` (32
+      bits) y `store/play/grafico-destacado-1024x500.png` (24 bits), con asserts de tamaño y canal
+      alpha al final del script — son tres reglas distintas y contradictorias entre iOS y Play,
+      fáciles de romper sin darse cuenta. `store/` va fuera de `assets/` porque todo lo que está en
+      `assets/` viaja dentro del APK. Los textos de la ficha y **las respuestas de todos los
+      formularios de Play Console, derivadas del código**, están en
+      [`docs/play-store-checklist.md`](docs/play-store-checklist.md).
+- [ ] **Capturas de pantalla** — mínimo 2, mejor 4–6, sacadas del device físico.
 - [ ] Cuenta demo sembrada en producción para el revisor: la app es OAuth-only y con una cuenta
       cualquiera se ve el estado vacío, o sea no hay nada que revisar.
 - [ ] Cuenta de Play Console + declaraciones (Seguridad de los datos, funciones financieras —
