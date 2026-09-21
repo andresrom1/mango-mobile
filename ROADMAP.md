@@ -26,6 +26,7 @@
 | 10 | Des-mockeo / preparación API real | 🚧 — seam de Customer hecho · resto bloqueado por APIs reales |
 | 11 | Compartir MANGO (feature 4.7) | ✅ — card al pie del Home + share sheet nativo, E2E en device (2026-06-02) |
 | 12 | Entrega de documentación de póliza (descarga PDFs + push "documento nuevo") | 🚧 — Flutter completo + tests verdes · pendiente E2E en device contra backend v3 |
+| 13 | Identidad de la app (nombre + ícono + splash nativo) | 🚧 — código completo, recursos validados con AAPT2 · pendiente verificación en device |
 
 ### Backend mock disponible para consumo (al cierre de Fase 2)
 
@@ -718,6 +719,109 @@ URL firmada.
 - **Nota de seguridad heredada del contrato:** el topic `account-{id}` es adivinable; el push es data-only (no lleva el PDF, que sigue detrás de la API autenticada). Endurecer con token opaco por cuenta si alguna vez el push llevara contenido sensible.
 
 **Fecha:** 2026-06-22 · **Commits:** _(pendiente — no commiteado hasta OK en device)_ · **Desvíos:** ninguno respecto al contrato.
+
+---
+
+## Fase 13 — Identidad de la app: nombre, ícono y splash nativo  🚧
+
+Primer paso de preparación para publicar. Hasta acá el launcher decía `mango_mobile` con el
+ícono de Flutter y el arranque en frío mostraba una pantalla blanca.
+
+### Marca — sincronización con `workflow-assistant`
+
+El isotipo había evolucionado en la web y Flutter quedó atrás. La geometría era idéntica
+(`mangoIsotype.json` tiene las mismas paths que `assets/brand/`), la divergencia eran tres
+atributos, ahora alineados en los 4 SVG de `app/assets/brand/`:
+
+- [x] Hoja y ramita de `#FFA040` a verde hoja — `#4FCA82` en dark, `#2E9C5A` en light
+      (`--mg-leaf` de `workflow-assistant/resources/css/mango.css`).
+- [x] Ramita de `stroke-width` 2 a 2.5.
+- [x] Punto del wordmark al mango `#FF6B00` (venía en el color del texto).
+
+Impacto visible: header del Home, login y splash Dart. `mango-mark-light.svg` era byte a byte
+igual al dark; ahora difieren de verdad, que es lo que `MangoLogo` ya asumía.
+
+### Ícono
+
+- [x] Cuatro SVG fuente en `app/icon/` (fuera de `assets/`, que se empaqueta entero en el APK)
+      + generador `app/tool/icons/build-icons.mjs` (Node + sharp) → **43 bitmaps**. Ver
+      `app/tool/icons/README.md`.
+- [x] Android: launcher legacy (5 densidades), adaptive con `background`/`foreground`/`monochrome`
+      (`mipmap-anydpi-v26/ic_launcher.xml` + `values/colors.xml` nuevo con `ink` y `mango`).
+- [x] iOS: los 15 PNG del appiconset, sobreescritos en su lugar — el `Contents.json` no se tocó
+      porque sus `filename` ya coincidían. El de 1024 sale sin canal alpha (requisito del App Store).
+
+### Ícono de notificación — regresión que este cambio hubiera introducido
+
+Android aplana el small icon a silueta por alpha. Con el ícono viejo (dibujo sobre transparente)
+zafaba; con un launcher de fondo ink sólido pasaba a verse un **cuadrado blanco** en cada alerta
+meteo y en cada aviso de documento.
+
+- [x] `drawable-*/ic_stat_mango.png` — contorno del isotipo en blanco sobre transparente.
+- [x] `notificaciones_locales.dart` apunta ahí (es el dueño único del `initialize()`, así que
+      cubre a los dos notifiers de una). Cada notifier ya pasaba su propio `color`, con el que
+      el sistema tinta la silueta.
+- [x] Meta-data de FCM (`default_notification_icon` + `default_notification_color`) por si el
+      backend alguna vez manda un payload `notification` en vez de data-only.
+- [x] El foreground service de "Necesito Ayuda" también heredaba el launcher:
+      `LocationTracker.start()` ahora pasa `NotificationIcon(metaDataName: …)`.
+
+### Splash nativo
+
+`AppThemeMode` arranca siempre en `ThemeMode.dark`, así que el splash Dart es siempre ink → el
+launch nativo va ink incondicional, sin variantes `-night` y sin flash de transición.
+
+- [x] Android: `launch_background.xml` (y `-v21`) con `@color/ink` + el isotipo centrado.
+      `LaunchTheme` pasó a `Theme.Black.NoTitleBar` también en `values/`.
+- [x] **`NormalTheme` también pasó a `@color/ink`** (desvío respecto del plan): Flutter cambia de
+      `LaunchTheme` a `NormalTheme` en `onCreate`, antes del primer frame, así que dejarlo en
+      `?android:colorBackground` traía el flash blanco de vuelta por esa rendija.
+- [x] iOS: `LaunchScreen.storyboard` con fondo ink y `LaunchImage` real (eran placeholders de
+      1×1 px de 68 bytes).
+
+### Nombre
+
+- [x] `android:label` → `MANGO`; `CFBundleDisplayName` y `CFBundleName` → `MANGO`.
+- [x] `description` del `pubspec.yaml` (era `"A new Flutter project."`).
+- [x] `emergency_screen.dart` decía "Mango": única ocurrencia en minúscula-título de la UI.
+- **`name: mango_mobile` del pubspec no se tocó** — es el identificador del paquete Dart (obliga
+  snake_case, no es visible al usuario, lo importan 30 archivos).
+
+### Pendiente
+
+- [ ] **Verificación en device** (Android e iOS). Gradle no corre en esta máquina en este momento
+      (`Unable to establish loopback connection`), así que los recursos se validaron con
+      **AAPT2 compile + link** directo: linkea limpio y `dump badging` devuelve
+      `application-label:'MANGO'` con `icon='res/mipmap-anydpi-v26/ic_launcher.xml'`.
+      Falta ver launcher, splash, notificación y themed icon en el teléfono.
+
+### Decisiones
+
+- **Variante del ícono:** isotipo sobre ink `#0A0908`, con el **trazo ×1.6** solo en la rendición
+  ícono. Es ajuste óptico, no rediseño: con el trazo original el contorno desaparece en
+  `Icon-App-20x20@1x`. Se descartaron el trazo fiel (ilegible chico) y el fondo mango pleno
+  (rompe el dark-first y pierde la hoja verde recién adoptada).
+- **Generador propio en vez de `flutter_launcher_icons`:** no genera el small icon de
+  notificación (que hacía falta igual) ni el splash, y el appiconset de iOS ya tenía los nombres
+  correctos. Cero dependencias nuevas en `pubspec.yaml`.
+- **Bundle ID sin tocar** (`ar.com.mangobroker.mango_mobile`). Sigue siendo provisional hasta
+  definir el dominio, pero cambiarlo invalida `google-services.json` y los clients OAuth. **Si se
+  va a cambiar tiene que ser antes del primer release** — después el `applicationId` es inmutable.
+
+### Fuera de alcance, pero bloqueante para publicar en iOS
+
+- No hay `GoogleService-Info.plist` en el repo: el bundle id de iOS no tiene app registrada en el
+  proyecto Firebase `mango-broker`.
+- La status bar del launch screen de iOS usa el estilo `default`, que en un device con el sistema
+  en modo claro pinta texto oscuro sobre el ink. Se arregla con `UIUserInterfaceStyle = Dark` en
+  el `Info.plist`, que además fija los controles nativos en dark — decisión aparte.
+- Variantes dark/tinted del ícono de iOS 18: el `Contents.json` del template de Flutter no las
+  declara.
+
+**Fecha:** 2026-09-20 (commiteado 2026-09-21) · **Commits:** `5d671ed` (marca: isotipo al día con
+la web) · `00516bf` (ícono + generador) · `9fea4e1` (small icon de notificación) · `733cf69`
+(splash nativo) · `f1c8c4c` (nombre MANGO). · **Desvíos:** `NormalTheme` a `@color/ink` — ver
+arriba. · **Pendiente:** verificación en device (por eso la fase sigue 🚧).
 
 ---
 
