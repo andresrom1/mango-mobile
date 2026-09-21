@@ -26,7 +26,7 @@
 | 10 | Des-mockeo / preparación API real | 🚧 — seam de Customer hecho · resto bloqueado por APIs reales |
 | 11 | Compartir MANGO (feature 4.7) | ✅ — card al pie del Home + share sheet nativo, E2E en device (2026-06-02) |
 | 12 | Entrega de documentación de póliza (descarga PDFs + push "documento nuevo") | 🚧 — Flutter completo + tests verdes · pendiente E2E en device contra backend v3 |
-| 13 | Identidad de la app (nombre + ícono + splash nativo) | 🚧 — código completo, recursos validados con AAPT2 · pendiente verificación en device |
+| 13 | Identidad de la app (nombre + ícono + splash nativo) | ✅ — verificado en device Android (2026-09-21) · iOS sin verificar (ver bloqueantes) |
 
 ### Backend mock disponible para consumo (al cierre de Fase 2)
 
@@ -722,7 +722,7 @@ URL firmada.
 
 ---
 
-## Fase 13 — Identidad de la app: nombre, ícono y splash nativo  🚧
+## Fase 13 — Identidad de la app: nombre, ícono y splash nativo  ✅
 
 Primer paso de preparación para publicar. Hasta acá el launcher decía `mango_mobile` con el
 ícono de Flutter y el arranque en frío mostraba una pantalla blanca.
@@ -787,13 +787,17 @@ launch nativo va ink incondicional, sin variantes `-night` y sin flash de transi
 - **`name: mango_mobile` del pubspec no se tocó** — es el identificador del paquete Dart (obliga
   snake_case, no es visible al usuario, lo importan 30 archivos).
 
-### Pendiente
+### Verificación
 
-- [ ] **Verificación en device** (Android e iOS). Gradle no corre en esta máquina en este momento
-      (`Unable to establish loopback connection`), así que los recursos se validaron con
-      **AAPT2 compile + link** directo: linkea limpio y `dump badging` devuelve
-      `application-label:'MANGO'` con `icon='res/mipmap-anydpi-v26/ic_launcher.xml'`.
-      Falta ver launcher, splash, notificación y themed icon en el teléfono.
+- [x] **Android, en device (2026-09-21).** Launcher, splash, ícono de notificación y themed icon,
+      vistos en el teléfono. Antes de eso, con Gradle sin levantar en esta máquina
+      (`Unable to establish loopback connection`), los recursos se habían validado con
+      **AAPT2 compile + link** directo: linkeaba limpio y `dump badging` devolvía
+      `application-label:'MANGO'` con `icon='res/mipmap-anydpi-v26/ic_launcher.xml'`. Eso probaba
+      que los recursos eran válidos, no que se vieran bien — el device es lo que cerró la fase.
+- [ ] **iOS, sin verificar.** No bloquea el cierre de la fase: iOS todavía no se puede correr
+      contra Firebase (falta el `GoogleService-Info.plist`, ver abajo). Cuando se desbloquee hay
+      que mirar ícono, splash y la status bar del launch screen.
 
 ### Decisiones
 
@@ -821,7 +825,8 @@ launch nativo va ink incondicional, sin variantes `-night` y sin flash de transi
 **Fecha:** 2026-09-20 (commiteado 2026-09-21) · **Commits:** `5d671ed` (marca: isotipo al día con
 la web) · `00516bf` (ícono + generador) · `9fea4e1` (small icon de notificación) · `733cf69`
 (splash nativo) · `f1c8c4c` (nombre MANGO). · **Desvíos:** `NormalTheme` a `@color/ink` — ver
-arriba. · **Pendiente:** verificación en device (por eso la fase sigue 🚧).
+arriba. · **Verificado en device Android (2026-09-21).** iOS queda sin verificar, bloqueado por
+el `GoogleService-Info.plist` que falta.
 
 ---
 
