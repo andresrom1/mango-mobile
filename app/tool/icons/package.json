@@ -1,0 +1,12 @@
+{
+  "name": "mango-icons",
+  "private": true,
+  "type": "module",
+  "description": "Genera los iconos de launcher, notificacion y splash de la app MANGO desde los SVG de app/icon/.",
+  "scripts": {
+    "build": "node build-icons.mjs"
+  },
+  "devDependencies": {
+    "sharp": "^0.34.4"
+  }
+}

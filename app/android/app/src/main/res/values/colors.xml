@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Paleta NOIR. Espejo de lib/core/theme/mango_colors.dart para los recursos nativos
+         (adaptive icon, splash y tinte de las notificaciones de FCM). -->
+    <color name="ink">#0A0908</color>
+    <color name="mango">#FF6B00</color>
+</resources>
