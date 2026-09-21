@@ -27,7 +27,7 @@
 | 11 | Compartir MANGO (feature 4.7) | ✅ — card al pie del Home + share sheet nativo, E2E en device (2026-06-02) |
 | 12 | Entrega de documentación de póliza (descarga PDFs + push "documento nuevo") | 🚧 — Flutter completo + tests verdes · pendiente E2E en device contra backend v3 |
 | 13 | Identidad de la app (nombre + ícono + splash nativo) | ✅ — verificado en device Android (2026-09-21) · iOS sin verificar (ver bloqueantes) |
-| 14 | Publicación en Google Play | 🚧 — AAB firmado OK · borrado de cuenta y páginas legales hechos, sin verificar en device · falta cuenta de Play Console |
+| 14 | Publicación en Google Play | 🚧 — AAB firmado OK · borrado de cuenta verificado en device (2026-09-21) · falta cuenta de Play Console, ficha y smoke del release |
 
 ### Backend mock disponible para consumo (al cierre de Fase 2)
 
@@ -886,7 +886,17 @@ URL web pública.
 
 ### Pendiente
 
-- [ ] **Verificación en device** del borrado de cuenta, punta a punta. Es lo que falta para mergear esta rama a `main` en los dos repos.
+- [x] **Verificación en device — HECHA (2026-09-21).** Flujo completo contra el backend local por
+      ngrok. La primera pasada falló con "Algo salió mal": la run configuration de Android Studio no
+      lleva `--dart-define=MANGO_API_BASE_URL`, así que la app pegaba al default (producción), donde
+      la ruta todavía no está desplegada y devuelve 404. **El backend nunca estuvo roto** — se
+      confirmó con un `DELETE` por ngrok con token real: `204`, y cuenta, contactos y tokens en
+      cero. De ahí salió el logging de status en `AuthApi.deleteAccount()`, para que un 404 por
+      backend viejo no vuelva a verse igual que un 500.
+- [ ] **Desplegar el backend a producción, y siempre ANTES que la app.** Hoy `mangobroker.com.ar`
+      no tiene la ruta. El orden importa y no perdona: si sale una versión de la app con el botón de
+      baja antes de que el endpoint esté desplegado, todo el que actualice ve el mismo 404 que
+      apareció en la primera prueba en device.
 - [ ] **Smoke test del build release en device** — nunca se hizo: todos los E2E de las fases
       anteriores fueron en debug, y R8 más el tree-shaking rompen cosas que en debug andan.
 - [ ] **SHA-1 de la clave de firma de Play → Firebase.** Play re-firma el AAB con su propia clave;
