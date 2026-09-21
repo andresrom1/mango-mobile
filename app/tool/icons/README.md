@@ -39,9 +39,26 @@ no se toca: sus `filename` ya son los que el script produce.
 - `android/.../res/drawable-*/ic_stat_mango.png`
 - `ios/Runner/Assets.xcassets/AppIcon.appiconset/` — los 15 PNG
 - `ios/Runner/Assets.xcassets/LaunchImage.imageset/` — los 3 PNG
+- `store/play/` — material de la **ficha de Google Play**: `icono-512.png` y
+  `grafico-destacado-1024x500.png`
 
-El ícono de marketing de iOS sale **sin canal alpha** (el App Store lo rechaza con alpha); el
-script lo verifica al final y falla si se cuela.
+`store/` vive fuera de `assets/` a propósito: todo lo que está en `assets/` se empaqueta dentro
+del APK, y el material de la tienda no tiene por qué viajar en el binario.
+
+### Las tres reglas de canal alpha, que son distintas entre sí
+
+Fáciles de romper sin darse cuenta, así que el script las verifica al final y falla si alguna se
+cuela:
+
+| Archivo | Alpha | Por qué |
+|---|---|---|
+| `Icon-App-1024x1024@1x.png` (iOS) | **sin** alpha | el App Store rechaza el ícono de marketing con canal alpha |
+| `store/play/icono-512.png` | **con** alpha | Play pide el ícono de la ficha de 32 bits |
+| `store/play/grafico-destacado-1024x500.png` | **sin** alpha | Play pide el gráfico destacado de 24 bits |
+
+El gráfico destacado es ink con el logo centrado y el isotipo saliéndose por el borde derecho al
+8 % de opacidad — el mismo gesto que la fruta flotando de la landing. El logo va centrado porque
+Play recorta el gráfico al centro en algunas ubicaciones.
 
 ## Lo que el script *no* toca
 

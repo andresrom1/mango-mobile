@@ -106,6 +106,96 @@ for (const [nombre, tamano] of [['LaunchImage.png', 180], ['LaunchImage@2x.png',
   await emitir('app-icon-foreground.svg', join(LAUNCH, nombre), tamano);
 }
 
+// ── Ficha de Google Play ───────────────────────────────────────────────────────
+// No van en `assets/` a proposito: son material de la ficha de la tienda, y todo lo
+// que vive en `assets/` se empaqueta dentro del APK.
+const PLAY = 'store/play';
+const BRAND = join(APP, 'assets/brand');
+
+/** Multiplica el alpha de un PNG. `dest-in` conserva el destino donde el origen tiene alpha. */
+async function atenuar(png, alpha) {
+  return sharp(png)
+    .ensureAlpha()
+    .composite([
+      {
+        input: Buffer.from([255, 255, 255, Math.round(255 * alpha)]),
+        raw: { width: 1, height: 1, channels: 4 },
+        tile: true,
+        blend: 'dest-in',
+      },
+    ])
+    .png()
+    .toBuffer();
+}
+
+async function escribirPlay(nombre, buffer) {
+  const ruta = join(APP, PLAY, nombre);
+  await mkdir(dirname(ruta), { recursive: true });
+  await writeFile(ruta, buffer);
+  escritos++;
+  return ruta;
+}
+
+// Icono de la ficha: 512x512. Play lo pide de 32 bits, asi que — al reves que el
+// icono de marketing de iOS, que se rechaza si trae alpha — este conserva el canal,
+// opaco pero presente. El `flatten` quema la transparencia contra el ink y el
+// `ensureAlpha` vuelve a agregar el cuarto canal.
+const iconoPlay = await sharp(await master('app-icon.svg'))
+  .resize(512, 512, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+  .flatten({ background: INK })
+  .ensureAlpha()
+  .png({ compressionLevel: 9 })
+  .toBuffer();
+await escribirPlay('icono-512.png', iconoPlay);
+
+// Grafico destacado: 1024x500, sin alpha (Play lo quiere de 24 bits). Ink, el
+// logo centrado y el isotipo saliendose por el borde derecho como marca de agua,
+// el mismo gesto que la fruta flotando de la landing.
+const ANCHO = 1024;
+const ALTO = 500;
+const LOGO_ANCHO = 430;
+const LOGO_ALTO = Math.round((LOGO_ANCHO * 110) / 329); // el viewBox del logo es 329x110
+const FRUTA = 460;
+const FRUTA_X = 720; // se sale por el borde derecho: solo entran 1024 - 720 px
+const FRUTA_Y = 20;
+
+const logo = await sharp(await readFile(join(BRAND, 'mango-logo-dark.svg')), { density: 288 })
+  .resize(LOGO_ANCHO, LOGO_ALTO, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+  .png()
+  .toBuffer();
+
+// sharp no compone nada que se pase del lienzo, asi que la parte que "sale" por el
+// borde se recorta aca en vez de dejarla colgando con un left fuera de rango.
+const frutaEntera = await atenuar(
+  await sharp(await readFile(join(BRAND, 'mango-mark-dark.svg')), { density: 288 })
+    .resize(FRUTA, FRUTA, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer(),
+  0.08,
+);
+const fruta = await sharp(frutaEntera)
+  .extract({ left: 0, top: 0, width: Math.min(FRUTA, ANCHO - FRUTA_X), height: FRUTA })
+  .png()
+  .toBuffer();
+
+const destacado = await sharp({
+  create: { width: ANCHO, height: ALTO, channels: 4, background: { ...INK, alpha: 1 } },
+})
+  .composite([
+    // La fruta primero: queda debajo del logo.
+    { input: fruta, left: FRUTA_X, top: FRUTA_Y },
+    {
+      input: logo,
+      left: Math.round((ANCHO - LOGO_ANCHO) / 2),
+      top: Math.round((ALTO - LOGO_ALTO) / 2),
+    },
+  ])
+  .flatten({ background: INK })
+  .removeAlpha()
+  .png({ compressionLevel: 9 })
+  .toBuffer();
+await escribirPlay('grafico-destacado-1024x500.png', destacado);
+
 console.log(`${escritos} bitmaps escritos.`);
 
 // Chequeo de humo: el icono de marketing no puede tener alpha.
@@ -113,5 +203,21 @@ const marketing = await sharp(join(APP, APPICON, 'Icon-App-1024x1024@1x.png')).m
 console.log(`Icon-App-1024x1024@1x.png -> ${marketing.width}x${marketing.height}, canales ${marketing.channels}, alpha ${marketing.hasAlpha}`);
 if (marketing.hasAlpha) {
   console.error('ERROR: el icono de marketing de iOS quedo con canal alpha.');
+  process.exitCode = 1;
+}
+
+// Play, al reves: el icono de la ficha TIENE que ser de 32 bits y el grafico
+// destacado de 24. Las dos reglas son faciles de romper sin darse cuenta.
+const iconoMeta = await sharp(join(APP, PLAY, 'icono-512.png')).metadata();
+console.log(`icono-512.png -> ${iconoMeta.width}x${iconoMeta.height}, canales ${iconoMeta.channels}, alpha ${iconoMeta.hasAlpha}`);
+if (!iconoMeta.hasAlpha || iconoMeta.width !== 512 || iconoMeta.height !== 512) {
+  console.error('ERROR: el icono de Play tiene que ser 512x512 de 32 bits (con canal alpha).');
+  process.exitCode = 1;
+}
+
+const destacadoMeta = await sharp(join(APP, PLAY, 'grafico-destacado-1024x500.png')).metadata();
+console.log(`grafico-destacado-1024x500.png -> ${destacadoMeta.width}x${destacadoMeta.height}, canales ${destacadoMeta.channels}, alpha ${destacadoMeta.hasAlpha}`);
+if (destacadoMeta.hasAlpha || destacadoMeta.width !== 1024 || destacadoMeta.height !== 500) {
+  console.error('ERROR: el grafico destacado tiene que ser 1024x500 sin canal alpha.');
   process.exitCode = 1;
 }
