@@ -6,7 +6,7 @@ part of 'auth_controller.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$authControllerHash() => r'a387cf6e4f9c8974d79f345a99489d0f83fca874';
+String _$authControllerHash() => r'653233a0c6a85b031f4a754e66748f4875223349';
 
 /// Orquesta la autenticación: login OAuth → token exchange → vinculación →
 /// logout, y restaura la sesión al arrancar. El estado dirige la navegación.

@@ -117,6 +117,21 @@ class DocumentsRepository {
     await db.deleteDocumentSlot(slotId);
   }
 
+  /// Borra TODA la documentación de la cuenta activa: binarios en disco y filas
+  /// en drift (slots y vehículos).
+  ///
+  /// Solo la usa el borrado de cuenta. El logout deliberadamente no la llama:
+  /// los documentos son del usuario y sobreviven a cerrar sesión (Fase 5); acá,
+  /// en cambio, la cuenta deja de existir y no queda a quién pertenecerle.
+  Future<void> wipeForCurrentAccount() async {
+    if (email == null) return;
+    final dir = await _docsDir();
+    for (final slot in await slots()) {
+      await _deleteFile(dir, slot.filename);
+    }
+    await db.deleteDocumentsForEmail(email!);
+  }
+
   /// Path absoluto del binario de un slot guardado.
   Future<String> filePathFor(DocumentSlotRow row) async {
     final dir = await _docsDir();

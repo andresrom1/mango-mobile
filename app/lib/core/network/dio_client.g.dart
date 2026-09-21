@@ -6,7 +6,7 @@ part of 'dio_client.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$dioHash() => r'4c4148bb3b2eea61800ef86047bfc98cec342e4e';
+String _$dioHash() => r'e6622a536c28016b8f90c618555d28dc5cb96cbc';
 
 /// Dio configurado para el backend mobile, con el [AuthInterceptor].
 ///

@@ -7,7 +7,7 @@ part of 'documents_controller.dart';
 // **************************************************************************
 
 String _$vehicleSuggestionsHash() =>
-    r'ae72815f49aee5f2fd740bbf0acf26af8996b730';
+    r'a01d071a44759c63ca59e88ba29d053f5e899db4';
 
 /// Patentes aseguradas del cliente (cache de Home) que todavía no están en
 /// Documentación. Atajo para sumar un vehículo sin tipear la patente.

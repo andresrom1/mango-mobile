@@ -123,6 +123,23 @@ class ProfileScreen extends ConsumerWidget {
               variant: MangoButtonVariant.outline,
               onTap: () => ref.read(authControllerProvider.notifier).logout(),
             ),
+            const SizedBox(height: 16),
+            // Baja de la cuenta: discreta, en texto y no en botón, para que no
+            // compita con "Cerrar sesión" ni se toque sin querer. La pantalla
+            // que abre es la que explica y la que pide el gesto de confirmación.
+            Center(
+              child: TextButton(
+                onPressed: () => context.push('/perfil/eliminar-cuenta'),
+                child: Text(
+                  'Eliminar mi cuenta',
+                  style: TextStyle(
+                    fontFamily: MangoFonts.ui,
+                    fontSize: 13,
+                    color: c.bad,
+                  ),
+                ),
+              ),
+            ),
             const SizedBox(height: 8),
           ],
         ),

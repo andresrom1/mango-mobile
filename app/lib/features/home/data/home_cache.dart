@@ -142,6 +142,15 @@ class MangoDatabase extends _$MangoDatabase {
   Future<void> deleteDocumentSlot(String slotId) {
     return (delete(documentSlots)..where((t) => t.slotId.equals(slotId))).go();
   }
+
+  /// Borra toda la documentación de una cuenta (slots + vehículos). La usa el
+  /// borrado de cuenta; los binarios los borra el repo, que es el que sabe del
+  /// filesystem. El logout NO pasa por acá: los documentos son del usuario y
+  /// sobreviven a cerrar sesión (Fase 5).
+  Future<void> deleteDocumentsForEmail(String email) async {
+    await (delete(documentSlots)..where((t) => t.email.equals(email))).go();
+    await (delete(documentVehicles)..where((t) => t.email.equals(email))).go();
+  }
 }
 
 @Riverpod(keepAlive: true)

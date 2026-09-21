@@ -4,8 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/storage/secure_token_store.dart';
+import '../../claim/data/claim_lock_store.dart';
+import '../../documents/data/documents_repository.dart';
+import '../../emergency/data/active_tracking_store.dart';
 import '../../home/application/policy_document_messaging.dart';
 import '../../home/data/polizas_repository.dart';
+import '../../weather/data/acp_history_store.dart';
 import '../data/auth_api.dart';
 import '../domain/auth_state.dart';
 import '../domain/auth_user.dart';
@@ -110,6 +114,50 @@ class AuthController extends _$AuthController {
     } catch (_) {
       // Si drift no inicializó (p. ej. tests), seguimos.
     }
+    state = const AuthUnauthenticated();
+  }
+
+  /// Borra la cuenta: primero en el backend, después todo rastro local.
+  ///
+  /// El orden importa. Si el backend falla, se propaga el error y NO se toca
+  /// nada del dispositivo: dejar al usuario con la app vacía y la cuenta viva
+  /// sería lo peor de los dos mundos. La confirmación la maneja la pantalla.
+  ///
+  /// Lo local se limpia más a fondo que en [logout], que a propósito conserva
+  /// los documentos: acá la cuenta deja de existir y no queda dueño.
+  Future<void> deleteAccount() async {
+    final current = state;
+
+    await _api.deleteAccount();
+
+    if (current is AuthAuthenticated) {
+      _unsubscribeAccountTopic(current.user);
+    }
+    await _service.signOut();
+    await _store.clear();
+
+    // Best-effort de acá en adelante: la cuenta ya no existe en el backend, así
+    // que un tropiezo limpiando no puede dejar al usuario en un estado a medias.
+    // El email se toma del estado previo porque los stores están scopeados por
+    // cuenta y todavía no marcamos la sesión como cerrada.
+    final email = current is AuthAuthenticated ? current.user.email : null;
+
+    for (final wipe in <Future<void> Function()>[
+      () => ref.read(polizasRepositoryProvider).clearCache(),
+      () => ref.read(documentsRepositoryProvider).wipeForCurrentAccount(),
+      if (email != null) ...[
+        () => ClaimLockStore(email: email).clear(),
+        () => ActiveTrackingStore(email: email).clear(),
+      ],
+      () async => (await AcpHistoryStore.open()).clear(),
+    ]) {
+      try {
+        await wipe();
+      } catch (_) {
+        // drift/shared_prefs sin inicializar (p. ej. tests) o archivo ya borrado.
+      }
+    }
+
     state = const AuthUnauthenticated();
   }
 

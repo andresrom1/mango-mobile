@@ -6,14 +6,20 @@ part of 'claim_controller.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$claimControllerHash() => r'fc3e716259353be8de1462c2b47d94df680c2057';
+String _$claimControllerHash() => r'132dd97752b97ac2980652d22fc6f08d4c723db6';
 
 /// Controla el flujo de "Tuve un Siniestro" (spec v2 §4.2).
 ///
 /// Estado A → submitting → Estado B (lock 48hs) → Estado A automático al
-/// expirar. Si el backend no resuelve PAS (422 `NO_PAS_ASSIGNED`) o el usuario
-/// no tiene PAS en cache, mostramos Estado "sin PAS" con el copy de marca y
-/// sin slider; el botón 911 sigue visible en la pantalla.
+/// expirar.
+///
+/// Sin PAS: hay dos casos distintos.
+///  - **Proactivo** (build): si el Home no conoce ningún PAS, arrancamos en
+///    Estado "sin PAS" con el copy de marca y sin slider; el 911 sigue visible.
+///  - **Al avisar** (submit): si el Home conocía un PAS (Estado A con botón de
+///    llamada) pero el backend responde 422 `NO_PAS_ASSIGNED`, NO mutamos en
+///    silencio: nos quedamos en Estado A, mostramos el error y conservamos el
+///    botón "Llamar a {PAS}". Nunca fallar en silencio (regla del repo).
 ///
 /// Copied from [ClaimController].
 @ProviderFor(ClaimController)

@@ -27,6 +27,7 @@
 | 11 | Compartir MANGO (feature 4.7) | ✅ — card al pie del Home + share sheet nativo, E2E en device (2026-06-02) |
 | 12 | Entrega de documentación de póliza (descarga PDFs + push "documento nuevo") | 🚧 — Flutter completo + tests verdes · pendiente E2E en device contra backend v3 |
 | 13 | Identidad de la app (nombre + ícono + splash nativo) | ✅ — verificado en device Android (2026-09-21) · iOS sin verificar (ver bloqueantes) |
+| 14 | Publicación en Google Play | 🚧 — AAB firmado OK · borrado de cuenta y páginas legales hechos, sin verificar en device · falta cuenta de Play Console |
 
 ### Backend mock disponible para consumo (al cierre de Fase 2)
 
@@ -827,6 +828,90 @@ la web) · `00516bf` (ícono + generador) · `9fea4e1` (small icon de notificaci
 (splash nativo) · `f1c8c4c` (nombre MANGO). · **Desvíos:** `NormalTheme` a `@color/ink` — ver
 arriba. · **Verificado en device Android (2026-09-21).** iOS queda sin verificar, bloqueado por
 el `GoogleService-Info.plist` que falta.
+
+---
+
+## Fase 14 — Publicación en Google Play  🚧
+
+Segundo paso de preparación para publicar, después de la identidad de la Fase 13. El lado técnico
+ya estaba: lo que faltaba eran requisitos de política de Google Play.
+
+### Estado del artefacto
+
+- [x] **`app-release.aab` firmado** — 49,8 MB, `versionCode=5`, `versionName=1.0.0`, `minSdk=24`,
+      `targetSdk=36` (cumple el requisito vigente desde el 31-ago-2026). Firma verificada con
+      `jarsigner`: `CN=Mango Broker`, la del keystore de release, RSA 2048, válido hasta 2051.
+
+### Decisiones tomadas
+
+- **Cuenta de Play Console: personal** (no existía). Arrastra el requisito de prueba cerrada con
+  **12 testers activos 14 días corridos** antes de poder pedir acceso a producción.
+- **Ubicación en background: se mantiene y se declara.** Es lo que hace andar las alertas meteo con
+  la app cerrada; el argumento para la revisión es que la decisión se toma on-device y el GPS no
+  viaja. Se descartaron sacarla de la v1 y migrar a topics por celda (§4.4) — esto último queda
+  como plan B si Google la rechaza.
+
+### Borrado de cuenta — hecho, sin verificar en device
+
+Lo exige la User Data policy de Play para toda app que permita crear cuenta: camino in-app **y**
+URL web pública.
+
+- [x] Backend: `DELETE /api/mobile/v1/auth/account`. Borra tokens Sanctum de **todos** los
+      dispositivos (son polimórficos, no caen por cascade), y con ellos caen contactos de
+      emergencia, tokens de tracking y posiciones, e invitaciones emitidas. Revoca a mano las
+      `shared_risks` donde la cuenta figura como `shared_with_email`: cuelgan del titular que
+      invitó, ningún cascade las toca, y sin eso volver a loguearse con el mismo correo haría
+      reaparecer un vehículo ajeno. **No** borra el `Customer`: es el registro del contrato, con
+      obligación de conservación. 7 tests Pest nuevos; suite Mobile 97/97, PHPStan 0, Pint pass.
+- [x] Flutter: `AuthApi.deleteAccount()` + `AuthController.deleteAccount()`. A diferencia del
+      logout, el error del backend **se propaga** y no se toca nada local: dejar la app vacía con la
+      cuenta viva sería lo peor de los dos mundos. Limpia además lo que el logout conserva a
+      propósito — los documentos locales (`DocumentsRepository.wipeForCurrentAccount()`, binarios +
+      filas drift), el lock de siniestro, el tracking activo y el historial de avisos.
+- [x] Pantalla dedicada `/perfil/eliminar-cuenta` en vez de un diálogo, con el mismo `ConfirmSwipe`
+      del siniestro como segundo paso. El motivo es de producto: **borrar la cuenta no da de baja el
+      seguro**, y confundir las dos cosas le sale caro al cliente. La pantalla lo dice en un bloque
+      propio y hay un test que lo custodia.
+- [x] Web: `GET /baja-cuenta` en `workflow-assistant`, enlazada desde el pie del sitio.
+
+### Política de privacidad — reescrita
+
+- [x] `resources/views/privacy.blade.php` pasó de 35 líneas de HTML crudo en inglés sobre el bot de
+      WhatsApp, a una página en español dentro del layout público, que cubre la app. El corazón es
+      la sección de ubicación, que separa los **dos usos** porque funcionan distinto: alertas meteo
+      (decisión on-device, el GPS no sale del teléfono) y Necesito Ayuda (ahí sí se comparte, con
+      TTL de 4 hs y revocable).
+- [x] `privacy` pasó a `publicable => true` en `config/sitio_publico.php` y entró `baja-cuenta`.
+      4 tests nuevos; el test de inventario del sitio ya existente valida las dos entradas.
+
+### Pendiente
+
+- [ ] **Verificación en device** del borrado de cuenta, punta a punta. Es lo que falta para mergear esta rama a `main` en los dos repos.
+- [ ] **Smoke test del build release en device** — nunca se hizo: todos los E2E de las fases
+      anteriores fueron en debug, y R8 más el tree-shaking rompen cosas que en debug andan.
+- [ ] **SHA-1 de la clave de firma de Play → Firebase.** Play re-firma el AAB con su propia clave;
+      si esa huella no está en el proyecto `mango-broker`, **el login con Google falla para todo el
+      que instale desde la Store** y no se ve hasta producción. La huella no existe hasta la primera
+      subida: se copia de Integridad de la app y se agrega en Firebase, después rebuild y resubida.
+- [ ] Assets de la ficha (ícono 512×512, gráfico destacado 1024×500, capturas) y textos.
+- [ ] Cuenta demo sembrada en producción para el revisor: la app es OAuth-only y con una cuenta
+      cualquiera se ve el estado vacío, o sea no hay nada que revisar.
+- [ ] Cuenta de Play Console + declaraciones (Seguridad de los datos, funciones financieras —
+      MANGO declara **Seguros**, obligatoria para toda app—, permisos sensibles con video) + prueba
+      cerrada.
+
+### Notas de entorno (no son del producto)
+
+- **Gradle en esta máquina.** El `Unable to establish loopback connection` no era Winsock genérico:
+  `Selector.open()` de la JVM abre un socket AF_UNIX en el temp del usuario y `connect` falla con
+  `WSAEINVAL` **solo** dentro de `C:\Users\Andrés\AppData\Local\Temp` (un directorio con acento bajo
+  `C:\Temp` anda, así que no es el acento). Se compila con
+  `JDK_JAVA_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\Temp`, sin reboot.
+- **`composer test` completo se queda sin memoria** con el `memory_limit` de 128 MB del php.ini.
+  Con `php -d memory_limit=1G vendor/bin/pest` pasa: **1162/1162**.
+
+**Fecha:** 2026-09-21 · **Commits:** `workflow-assistant` `0215aa7` + `3a094d3` · `mango-mobile` en la rama homónima ·
+**Ramas:** `feat/borrado-de-cuenta` en los dos repos, `feat/paginas-legales-app` para A2.
 
 ---
 

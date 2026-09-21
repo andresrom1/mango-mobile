@@ -51,6 +51,19 @@ class AuthApi {
     }
   }
 
+  /// Borra la cuenta en el backend, con todo lo que cuelga de ella.
+  ///
+  /// A diferencia de [logout], acá el error SÍ se propaga: si el backend no
+  /// confirmó la baja, no podemos limpiar el dispositivo y decirle al usuario
+  /// que su cuenta ya no existe.
+  Future<void> deleteAccount() async {
+    try {
+      await _dio.delete<void>('/auth/account');
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
   AuthException _mapError(DioException e) {
     final String? code = (e.response?.data is Map)
         ? (e.response!.data as Map)['code'] as String?

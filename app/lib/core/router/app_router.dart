@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/auth/domain/auth_state.dart';
+import '../../features/auth/presentation/delete_account_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
@@ -109,6 +110,10 @@ GoRouter router(Ref ref) {
           GoRoute(
             path: 'alertas',
             builder: (_, _) => const AlertasConfigScreen(),
+          ),
+          GoRoute(
+            path: 'eliminar-cuenta',
+            builder: (_, _) => const DeleteAccountScreen(),
           ),
         ],
       ),
