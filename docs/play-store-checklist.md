@@ -86,10 +86,9 @@ quieras.
 Datos meteorológicos: Servicio Meteorológico Nacional — Licencia CC BY 4.0.
 ```
 
-> **Ojo con un párrafo.** La descripción promete descargar la documentación de la póliza, que es
-> la Fase 12 y sigue marcada 🚧: el código está y los tests pasan, pero **nunca se probó en device**
-> contra el backend v3. Si un revisor lo toca y no anda, es un rechazo. O se cierra esa verificación
-> antes de enviar (está en el smoke test del §6), o se saca el párrafo de la descripción.
+La descripción no promete nada sin verificar en device. El párrafo de la descarga de documentación
+se apoya en la Fase 12, que está probada contra `visred-sandbox`; lo que sigue abierto de esa fase
+es la recepción del push, que un revisor no tiene forma de disparar.
 
 ### Gráficos
 

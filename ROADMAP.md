@@ -25,7 +25,7 @@
 | 9 | Vehículo Compartido | ✅ — E2E verificado en device (2026-06-01) |
 | 10 | Des-mockeo / preparación API real | 🚧 — seam de Customer hecho · resto bloqueado por APIs reales |
 | 11 | Compartir MANGO (feature 4.7) | ✅ — card al pie del Home + share sheet nativo, E2E en device (2026-06-02) |
-| 12 | Entrega de documentación de póliza (descarga PDFs + push "documento nuevo") | 🚧 — Flutter completo + tests verdes · pendiente E2E en device contra backend v3 |
+| 12 | Entrega de documentación de póliza (descarga PDFs + push "documento nuevo") | 🚧 — descarga del PDF verificada en device contra `visred-sandbox` · falta la recepción del push `account-{id}` |
 | 13 | Identidad de la app (nombre + ícono + splash nativo) | ✅ — verificado en device Android (2026-09-21) · iOS sin verificar (ver bloqueantes) |
 | 14 | Publicación en Google Play | 🚧 — AAB firmado OK · borrado de cuenta verificado en device (2026-09-21) · falta cuenta de Play Console, ficha y smoke del release |
 
@@ -712,7 +712,16 @@ URL firmada.
 
 ### Pendiente
 
-- [ ] **E2E en device** contra el backend v3: descarga real del PDF firmado + recepción del push `account-{id}` (foreground/background/cold start). Sin esto la fase no se cierra (regla: no dar por hecho hasta probar en el dispositivo).
+El pendiente original —"E2E en device contra el backend v3"— tenía dos mitades. Una está cerrada:
+
+- [x] **Descarga del PDF firmado en device — HECHA**, contra `visred-sandbox`. Abrir la póliza,
+      "Descargar documentación", bajar el PDF de R2 por URL firmada y verlo en el visor: funciona.
+- [ ] **Recepción del push `account-{id}`** (foreground, background y arranque en frío). Es la
+      mitad frágil: el arranque en frío pasa por el isolate de background de `main.dart`, que es
+      donde se rompen estas cosas. Sin esto la fase no se cierra.
+
+> No bloquea la publicación: la ficha de Play promete la descarga, que sí está verificada, y un
+> revisor no tiene forma de disparar un push de documentación nueva.
 
 ### Decisiones
 
