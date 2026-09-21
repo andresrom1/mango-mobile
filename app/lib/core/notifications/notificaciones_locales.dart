@@ -45,7 +45,10 @@ String? rutaDeNotificacion(String? payload) => switch (payload) {
 Future<void> initNotificacionesLocales({bool conRuteo = true}) async {
   final plugin = FlutterLocalNotificationsPlugin();
 
-  const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+  // Silueta del isotipo, no el launcher: Android aplana el small icon por alpha, y el
+  // launcher (isotipo sobre ink solido) se veria como un cuadrado blanco. Cada notifier
+  // le pasa su propio `color`, con el que el sistema tinta la silueta.
+  const android = AndroidInitializationSettings('@drawable/ic_stat_mango');
   const ios = DarwinInitializationSettings();
 
   await plugin.initialize(

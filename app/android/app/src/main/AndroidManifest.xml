@@ -45,6 +45,24 @@
             android:foregroundServiceType="location"
             android:exported="false" />
 
+        <!-- Icono chico de las notificaciones. Android lo aplana a silueta por alpha, asi que
+             ic_stat_mango es el contorno del isotipo en blanco sobre transparente y el sistema
+             lo tinta con el color de cada notificacion (o con este default). Los push de hoy son
+             data-only y los renderiza Dart; esto cubre el caso de un payload `notification`. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_mango" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/mango" />
+
+        <!-- Icono del foreground service de "Necesito Ayuda". flutter_foreground_task lo
+             resuelve por meta-data: el nombre tiene que coincidir con el NotificationIcon
+             que pasa LocationTracker.start(). -->
+        <meta-data
+            android:name="ar.com.mangobroker.mango_mobile.service.NOTIFICATION_ICON"
+            android:resource="@drawable/ic_stat_mango" />
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

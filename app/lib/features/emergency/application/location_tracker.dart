@@ -18,6 +18,12 @@ abstract final class LocationTracker {
 
   static const String _channelId = 'mango_location_sharing';
 
+  /// Meta-data del manifest que apunta a `@drawable/ic_stat_mango`. El plugin resuelve el
+  /// icono por este nombre; sin esto la notificación persistente hereda el launcher, que
+  /// como silueta es un cuadrado blanco.
+  static const String _notificationIconMetaData =
+      'ar.com.mangobroker.mango_mobile.service.NOTIFICATION_ICON';
+
   /// Configura el plugin. Idempotente — se puede llamar en cada arranque de app.
   static void init() {
     FlutterForegroundTask.init(
@@ -62,6 +68,7 @@ abstract final class LocationTracker {
       serviceTypes: [ForegroundServiceTypes.location],
       notificationTitle: 'MANGO está compartiendo tu ubicación',
       notificationText: 'Tus contactos pueden ver dónde estás.',
+      notificationIcon: const NotificationIcon(metaDataName: _notificationIconMetaData),
       callback: startLocationTrackerCallback,
     );
     return result is ServiceRequestSuccess;
