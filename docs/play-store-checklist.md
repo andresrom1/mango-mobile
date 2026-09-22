@@ -69,11 +69,15 @@ ubicación en tiempo real con ellos por un enlace que caduca a las 4 horas y que
 podés cortar cuando quieras.
 
 ALERTAS DE TORMENTA
-Recibís los avisos a corto plazo del Servicio Meteorológico Nacional, pero solo
-los que te afectan de verdad. La app compara tu ubicación con la zona del aviso
-DENTRO DE TU TELÉFONO: tu ubicación no se envía a ningún servidor. Para que el
-aviso te llegue con la app cerrada —que es justo cuando sirve— la app pide
-permiso de ubicación en segundo plano. Podés no dárselo y usar todo lo demás.
+Un aviso de granizo sirve si llega antes, y las tormentas no esperan a que
+abras la app. MANGO recibe los avisos a corto plazo del Servicio Meteorológico
+Nacional y te notifica con la app cerrada, que es cuando hace falta.
+
+Para eso necesita el permiso de ubicación en segundo plano: al entrar un aviso,
+tu teléfono compara tu posición con la zona afectada y decide si te toca. Esa
+comparación ocurre DENTRO DE TU TELÉFONO y tu ubicación no se envía a ningún
+servidor, ni al nuestro. Sin ese permiso no hay forma de saber si el aviso te
+corresponde, y la alerta no llega.
 
 TU DOCUMENTACIÓN, EN TU TELÉFONO
 Licencia, tarjeta verde, comprobante del seguro y VTV, guardados en tu
@@ -221,13 +225,33 @@ Son **dos declaraciones distintas** en Play Console, no una.
 
 ### Ubicación en segundo plano (`ACCESS_BACKGROUND_LOCATION`)
 
-Es el motivo de rechazo número uno. El argumento a sostener, que además es verdad:
+Es el motivo de rechazo número uno.
 
-> Las alertas meteorológicas del SMN llegan cuando el radar ve la tormenta, casi siempre con la
-> app cerrada. La app necesita leer la ubicación en ese momento para decidir **en el dispositivo**
-> si el usuario está dentro de la zona del aviso. La ubicación no se envía a ningún servidor: la
-> comparación es local y el backend solo publica el aviso a un topic. El permiso es opcional y el
-> resto de la app funciona sin él.
+La vara de Google no es "¿es útil?" sino **"¿es parte de la funcionalidad central?"**. Por eso el
+orden del argumento importa tanto como su contenido: abre por qué el feature es imposible sin el
+permiso, y recién al final menciona que es opcional. Decir primero que la app anda igual sin el
+permiso es entregarle al revisor la conclusión que usa para denegarlo.
+
+Texto para el campo de justificación:
+
+> MANGO es la app de una correduría de seguros de automotor. El Servicio Meteorológico Nacional
+> emite avisos a corto plazo de tormenta severa y granizo —el riesgo que más daña un vehículo
+> asegurado— y los emite cuando el radar ya ve la tormenta: minutos antes, no horas.
+>
+> Nuestro servidor publica el aviso, con el polígono de la zona afectada, a todos los
+> dispositivos. Cada teléfono lee su ubicación en ese momento, verifica si está dentro del
+> polígono y solo entonces muestra la notificación.
+>
+> El permiso en segundo plano es indispensable porque el aviso llega con la app cerrada, que es
+> cuando el usuario necesita enterarse. Sin él no hay manera de saber si el aviso le corresponde y
+> la alerta no se puede entregar.
+>
+> La ubicación se usa exclusivamente para esa comparación, en el dispositivo, con una sola lectura
+> por aviso. No se transmite a ningún servidor, no se almacena y no se comparte: nuestro backend
+> publica a un topic y no sabe dónde está ningún usuario.
+
+Si el campo tiene tope de caracteres, lo primero que se recorta es el último párrafo; los dos
+primeros son el argumento de funcionalidad central y no se tocan.
 
 **Video de demostración** (≤30 s, subir a YouTube **no listado**):
 
