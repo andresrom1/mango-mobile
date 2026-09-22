@@ -315,18 +315,34 @@ exenta del requisito de 12 testers × 14 días del Paso 10 — o sea te ahorra t
 calendario— pero exige un número **D-U-N-S**, que también tarda en salir. Si ya tenés D-U-N-S o lo
 conseguís rápido, la cuenta de organización probablemente publique antes. Si no, seguí con personal.
 
-### Paso 2 · Desplegar el backend — **rompe producción si se hace tarde**
+### Paso 2 · Backend desplegado — ✅ hecho (verificado 2026-09-22)
 
-Antes de tocar nada de la app. Hoy `DELETE /api/mobile/v1/auth/account` devuelve **404** en
-`mangobroker.com.ar`; el código ya está mergeado en `main` de `workflow-assistant`, falta el
-deploy. Confirmalo con:
+Va antes de cualquier release de la app: si sale una versión con el botón de baja y el endpoint no
+está arriba, todo el que actualice ve un error. Ya está:
+
+| URL | Estado |
+|---|---|
+| `DELETE /api/mobile/v1/auth/account` | **401** — la ruta existe y pide sesión ✅ |
+| `https://mangobroker.com.ar/privacy` | **200**, con la política que cubre la app ✅ |
+| `https://mangobroker.com.ar/baja-cuenta` | **200** ✅ |
+
+Para re-verificar en cualquier momento:
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" -X DELETE -H "Accept: application/json" https://mangobroker.com.ar/api/mobile/v1/auth/account
 ```
 
-Tiene que dar **401** (la ruta existe y pide sesión), no 404. Si sale una versión de la app con el
-botón de baja antes de este deploy, todo el que actualice ve un error.
+Tiene que dar **401**, no 404.
+
+**Queda una frase pendiente.** En producción sigue viva la redacción vieja del permiso de
+ubicación en `/privacy` (*"Si no querés darlo, podés usar el resto de la app sin ningún
+problema"*). La corregida está en la rama `fix/privacidad-permiso-ubicacion` de
+`workflow-assistant`, sin mergear. Importa porque es exactamente el argumento que Google usa para
+denegar `ACCESS_BACKGROUND_LOCATION` — ver §4. Verificá que esté antes de enviar a revisión:
+
+```bash
+curl -s https://mangobroker.com.ar/privacy | tr '\n' ' ' | grep -c "El permiso es tuyo"
+```
 
 Aprovechá el mismo deploy para verificar que el **scheduler y el queue** estén corriendo en
 producción: sin eso no se publican los avisos del SMN. Es deuda anotada desde la Fase 4.
