@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -98,6 +99,22 @@ class ProfileScreen extends ConsumerWidget {
               label: 'Alertas',
               subtitle: 'Severidades y permiso de ubicación',
               onTap: () => context.push('/perfil/alertas'),
+            ),
+            _SettingsRow(
+              icon: Icons.privacy_tip_outlined,
+              label: 'Política de privacidad',
+              subtitle: 'Cómo usa Mango tus datos',
+              onTap: () async {
+                final opened = await launchUrl(
+                  Uri.https('mangobroker.com.ar', '/privacy'),
+                  mode: LaunchMode.externalApplication,
+                );
+                if (!opened && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('No pudimos abrir la política de privacidad.')),
+                  );
+                }
+              },
             ),
             _SettingsRow(
               icon: Icons.contacts_outlined,

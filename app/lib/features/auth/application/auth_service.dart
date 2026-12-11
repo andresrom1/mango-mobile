@@ -3,7 +3,6 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -37,32 +36,19 @@ class AuthService {
 
   /// Login con Google. Devuelve un Firebase ID Token fresco.
   Future<String> signInWithGoogle() async {
-    debugPrint('[AuthService] signInWithGoogle: start');
     final googleSignIn = GoogleSignIn(serverClientId: _googleServerClientId);
-    final GoogleSignInAccount? googleUser;
-    try {
-      googleUser = await googleSignIn.signIn();
-    } catch (e, st) {
-      debugPrint('[AuthService] signInWithGoogle: signIn() THREW: $e');
-      debugPrint('$st');
-      rethrow;
-    }
-    debugPrint(
-        '[AuthService] signInWithGoogle: signIn() returned ${googleUser == null ? "null" : googleUser.email}');
+    final googleUser = await googleSignIn.signIn();
     if (googleUser == null) {
       throw const AuthException(AuthErrorKind.cancelled);
     }
 
     final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-    debugPrint(
-        '[AuthService] signInWithGoogle: idToken=${googleAuth.idToken == null ? "NULL" : "len=${googleAuth.idToken!.length}"} accessToken=${googleAuth.accessToken == null ? "NULL" : "present"}');
     final OAuthCredential credential = GoogleAuthProvider.credential(
       accessToken: googleAuth.accessToken,
       idToken: googleAuth.idToken,
     );
 
     await _signIn(credential);
-    debugPrint('[AuthService] signInWithGoogle: Firebase signIn OK, requesting fresh idToken');
     return _freshIdToken();
   }
 
@@ -121,16 +107,17 @@ class AuthService {
   Future<String> getFreshIdToken() => _freshIdToken();
 
   Future<void> signOut() async {
-    await GoogleSignIn().signOut();
-    await _auth.signOut();
+    try {
+      await _auth.signOut();
+    } finally {
+      await GoogleSignIn().signOut();
+    }
   }
 
   Future<UserCredential> _signIn(OAuthCredential credential) async {
     try {
       return await _auth.signInWithCredential(credential);
-    } on FirebaseAuthException catch (e, st) {
-      debugPrint('[AuthService] _signIn: FirebaseAuthException code=${e.code} message=${e.message}');
-      debugPrint('$st');
+    } on FirebaseAuthException {
       throw const AuthException(AuthErrorKind.unknown);
     }
   }

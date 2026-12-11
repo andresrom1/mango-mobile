@@ -1,93 +1,80 @@
+import 'package:geolocator/geolocator.dart'
+    show Geolocator, LocationAccuracyStatus;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../data/weather_prefs_store.dart';
+
 part 'weather_permission_controller.g.dart';
 
-/// Estado del permiso de ubicación para el feature 4.4.
-///
-/// El push silencioso llega con la app cerrada/en background, así que el
-/// point-in-polygon necesita leer el GPS desde el isolate de FCM — eso requiere
-/// permiso de ubicación **en background** ("Permitir todo el tiempo"). Con solo
-/// "mientras la app está en uso" el aviso no dispara salvo con la app abierta.
 enum WeatherLocationStatus {
-  /// Aún no se consultó.
   unknown,
-
-  /// El servicio de ubicación del sistema (GPS) está apagado.
+  consentRequired,
   serviceDisabled,
-
-  /// Sin permiso. Se puede volver a pedir.
   denied,
-
-  /// Denegado permanentemente: hay que ir a Ajustes.
   permanentlyDenied,
-
-  /// Concedido solo en primer plano. La feature funciona a medias (solo con la
-  /// app abierta). Hay que escalar a "todo el tiempo".
+  approximate,
   whileInUseOnly,
-
-  /// Concedido en background ("todo el tiempo"). Estado ideal.
   granted;
 
-  /// True si la feature puede operar con la app cerrada (caso real del push).
   bool get isUsable => this == WeatherLocationStatus.granted;
 }
 
-/// Lee y solicita el permiso de ubicación necesario para las alertas meteo.
+/// Comprueba el permiso efectivo sin abrir diálogos. Válido también desde FCM.
+Future<WeatherLocationStatus> checkWeatherLocation(
+  WeatherPrefsStore prefs,
+) async {
+  if (!prefs.hasLocationConsent) return WeatherLocationStatus.consentRequired;
+  if (!await Geolocator.isLocationServiceEnabled()) {
+    return WeatherLocationStatus.serviceDisabled;
+  }
+  final foreground = await Permission.location.status;
+  if (foreground.isPermanentlyDenied) {
+    return WeatherLocationStatus.permanentlyDenied;
+  }
+  if (!foreground.isGranted) return WeatherLocationStatus.denied;
+  if (await Geolocator.getLocationAccuracy() !=
+      LocationAccuracyStatus.precise) {
+    return WeatherLocationStatus.approximate;
+  }
+  return await Permission.locationAlways.isGranted
+      ? WeatherLocationStatus.granted
+      : WeatherLocationStatus.whileInUseOnly;
+}
+
 @Riverpod(keepAlive: true)
 class WeatherPermissionController extends _$WeatherPermissionController {
   @override
-  Future<WeatherLocationStatus> build() => _check();
+  Future<WeatherLocationStatus> build() async =>
+      checkWeatherLocation(await WeatherPrefsStore.open());
 
-  /// Relee el estado actual sin pedir nada (p. ej. al volver de Ajustes).
   Future<void> refresh() async {
-    state = AsyncData(await _check());
+    state = AsyncData(
+      await checkWeatherLocation(await WeatherPrefsStore.open()),
+    );
   }
 
-  /// Solicita el permiso de forma escalonada: primero foreground, después
-  /// background. Devuelve el estado resultante y actualiza el provider.
-  Future<WeatherLocationStatus> request() async {
-    if (!await Permission.location.serviceStatus.isEnabled) {
-      final s = WeatherLocationStatus.serviceDisabled;
-      state = AsyncData(s);
-      return s;
+  Future<bool> request() async {
+    final prefs = await WeatherPrefsStore.open();
+    if (!prefs.hasLocationConsent && !await prefs.acceptLocation()) {
+      return false;
     }
 
-    final fg = await Permission.location.request();
-    if (fg.isPermanentlyDenied) {
-      const s = WeatherLocationStatus.permanentlyDenied;
-      state = const AsyncData(s);
-      return s;
-    }
-    if (!fg.isGranted) {
-      const s = WeatherLocationStatus.denied;
-      state = const AsyncData(s);
-      return s;
+    var status = await checkWeatherLocation(prefs);
+    if (status == WeatherLocationStatus.denied) {
+      await Permission.location.request();
+      status = await checkWeatherLocation(prefs);
+    } else if (status == WeatherLocationStatus.approximate ||
+        status == WeatherLocationStatus.permanentlyDenied) {
+      await openAppSettings();
+    } else if (status == WeatherLocationStatus.serviceDisabled) {
+      await Geolocator.openLocationSettings();
     }
 
-    // Foreground OK → escalar a background. En Android 11+ esto puede mandar al
-    // usuario a Ajustes; si no concede, queda en whileInUseOnly.
-    final bg = await Permission.locationAlways.request();
-    final s = bg.isGranted
-        ? WeatherLocationStatus.granted
-        : WeatherLocationStatus.whileInUseOnly;
-    state = AsyncData(s);
-    return s;
-  }
-
-  /// Abre la pantalla de Ajustes de la app (para permanentlyDenied / escalar).
-  Future<void> openSettings() => openAppSettings();
-
-  Future<WeatherLocationStatus> _check() async {
-    if (!await Permission.location.serviceStatus.isEnabled) {
-      return WeatherLocationStatus.serviceDisabled;
+    if (status == WeatherLocationStatus.whileInUseOnly) {
+      await Permission.locationAlways.request();
     }
-    if (await Permission.locationAlways.isGranted) {
-      return WeatherLocationStatus.granted;
-    }
-    final fg = await Permission.location.status;
-    if (fg.isGranted) return WeatherLocationStatus.whileInUseOnly;
-    if (fg.isPermanentlyDenied) return WeatherLocationStatus.permanentlyDenied;
-    return WeatherLocationStatus.denied;
+    await refresh();
+    return true;
   }
 }

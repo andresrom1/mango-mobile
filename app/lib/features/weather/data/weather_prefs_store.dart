@@ -18,6 +18,15 @@ class WeatherPrefsStore {
   static Future<WeatherPrefsStore> open() async =>
       WeatherPrefsStore(await SharedPreferences.getInstance());
 
+  static const _consentKey = 'weather.locationConsent';
+
+  bool get hasLocationConsent => _prefs.getBool(_consentKey) ?? false;
+
+  Future<bool> acceptLocation() => _prefs.setBool(_consentKey, true);
+
+  // FCM y la interfaz pueden tener caches de preferencias distintos.
+  Future<void> reload() => _prefs.reload();
+
   static String _key(AcpSeverity s) => 'weather.severity.${s.name}';
 
   /// Default por severidad: solo Severe y Extreme arrancan prendidos.

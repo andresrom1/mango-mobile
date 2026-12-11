@@ -1,13 +1,12 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/notifications/notificaciones_locales.dart';
-import '../domain/policy_document.dart';
-
-/// Prefijo del topic FCM por cuenta. El nombre real es `account-{user.id}`
-/// (doc v3 §3). El backend publica acá el push "documento nuevo".
-const _accountTopicPrefix = 'account-';
 
 /// Se incrementa cada vez que llega un push de documento en **foreground**. La
 /// Home lo escucha para refrescarse al instante (así aparece `tiene_documentos`
@@ -15,43 +14,82 @@ const _accountTopicPrefix = 'account-';
 /// `acpProcessedNotifier` del feature de clima.
 final policyDocReceivedTick = ValueNotifier<int>(0);
 
-/// Suscribe el dispositivo al topic de la cuenta. Idempotente (FCM no apila).
-Future<void> subscribeToAccountTopic(int userId) =>
-    FirebaseMessaging.instance.subscribeToTopic('$_accountTopicPrefix$userId');
+const _audienceKey = 'policy_documents.active_audience';
+const _notificationId = 30201;
 
-/// Desuscribe al cerrar sesión, para no seguir recibiendo pushes de esa cuenta.
-Future<void> unsubscribeFromAccountTopic(int userId) =>
-    FirebaseMessaging.instance.unsubscribeFromTopic('$_accountTopicPrefix$userId');
-
-/// Procesa el data message "documento nuevo". Filtra por `type`; ignora
-/// cualquier otro. Es data-only: no trae el PDF, solo avisa. La descarga real
-/// va por `GET /polizas/{id}/documentos` cuando el usuario abre la card.
-///
-/// Se usa en foreground (con [notifier] ya inicializado) y en el isolate de
-/// background (arma su propio notifier).
+/// Los avisos usan un identificador aleatorio de la sesión local. Un push de
+/// una cuenta anterior o de un cliente con el formato antiguo se descarta.
 Future<bool> processPolicyDocumentData(
   Map<String, dynamic> data, {
   PolicyDocLocalNotifier? notifier,
 }) async {
   if (data['type'] != 'policy_document') return false;
 
-  final notif = notifier ?? await PolicyDocLocalNotifier.create();
-  final kind = PolicyDocumentKind.fromWire((data['kind'] as String?) ?? 'otro');
-  await notif.show(
-    polizaId: (data['poliza_id'] as String?) ?? '',
-    kind: kind,
-  );
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.reload();
+  final audience = prefs.getString(_audienceKey);
+  if (audience == null || data['audience'] != audience) return false;
 
-  debugPrint('📄 Documento nuevo (póliza ${data['poliza_id']}, ${kind.wire})');
+  final notif = notifier ?? await PolicyDocLocalNotifier.create();
+  await notif.show();
   policyDocReceivedTick.value++;
   return true;
 }
 
-/// Inicialización del feature del lado del cliente. Se llama una vez al
-/// arrancar, después de `Firebase.initializeApp`. La suscripción al topic la
-/// dispara el login (no acá: depende del `user.id`).
 class PolicyDocumentMessaging {
-  const PolicyDocumentMessaging._();
+  StreamSubscription<String>? _rotation;
+  Future<void> _pending = Future.value();
+  int _generation = 0;
+
+  /// Reutiliza la asociación al restaurar la sesión y la actualiza al rotar el token.
+  void register(Future<void> Function(String audience, String token) send) {
+    final messaging = FirebaseMessaging.instance;
+    final generation = _generation;
+    void sync(String? token) {
+      _enqueue(() async {
+        if (generation != _generation || token == null) return;
+        final prefs = await SharedPreferences.getInstance();
+        final random = Random.secure();
+        final audience =
+            prefs.getString(_audienceKey) ??
+            List.generate(
+              32,
+              (_) => random.nextInt(16).toRadixString(16),
+            ).join();
+        if (!await prefs.setString(_audienceKey, audience) ||
+            generation != _generation) {
+          return;
+        }
+        await send(audience, token);
+      });
+    }
+
+    _rotation ??= messaging.onTokenRefresh.listen(sync, onError: (Object _) {});
+    unawaited(messaging.getToken().then(sync).catchError((Object _) {}));
+  }
+
+  Future<void> clear({
+    Future<void> Function(String audience)? unregister,
+  }) async {
+    _generation++;
+    await _rotation?.cancel();
+    _rotation = null;
+    await _enqueue(() async {
+      final prefs = await SharedPreferences.getInstance();
+      final audience = prefs.getString(_audienceKey);
+      await prefs.remove(_audienceKey);
+      try {
+        await FlutterLocalNotificationsPlugin().cancel(id: _notificationId);
+      } finally {
+        if (audience != null && unregister != null) await unregister(audience);
+      }
+    });
+  }
+
+  Future<void> _enqueue(Future<void> Function() operation) {
+    _pending = _pending.then((_) => operation()).catchError((Object _) {});
+    return _pending;
+  }
 
   static Future<void> init() async {
     // El canal Android del feature. El tap y el cold start los rutea
@@ -87,7 +125,8 @@ class PolicyDocLocalNotifier {
 
     await plugin
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
+          AndroidFlutterLocalNotificationsPlugin
+        >()
         ?.createNotificationChannel(
           const AndroidNotificationChannel(
             _channelId,
@@ -100,45 +139,27 @@ class PolicyDocLocalNotifier {
     return PolicyDocLocalNotifier(plugin);
   }
 
-  /// Muestra el aviso. El id deriva de póliza + kind para que una re-entrega
-  /// del mismo documento reemplace la notificación en vez de apilarla.
-  Future<void> show({
-    required String polizaId,
-    required PolicyDocumentKind kind,
-  }) async {
+  Future<void> show() async {
     const title = 'Tenés un documento nuevo';
-    final body = 'Se cargó ${_articled(kind)} en tu póliza.';
-
-    final androidDetails = AndroidNotificationDetails(
-      _channelId,
-      _channelName,
-      channelDescription: _channelDesc,
-      importance: Importance.high,
-      priority: Priority.high,
-      color: const Color(0xFFFF6B00), // mango
-      styleInformation: BigTextStyleInformation(body, contentTitle: title),
-    );
+    const body = 'Abrí Mango para consultar tus documentos.';
 
     await _plugin.show(
-      id: '$polizaId:${kind.wire}'.hashCode,
+      id: _notificationId,
       title: title,
       body: body,
-      notificationDetails: NotificationDetails(
-        android: androidDetails,
-        iOS: const DarwinNotificationDetails(),
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channelId,
+          _channelName,
+          channelDescription: _channelDesc,
+          importance: Importance.high,
+          priority: Priority.high,
+          color: Color(0xFFFF6B00),
+          visibility: NotificationVisibility.private,
+        ),
+        iOS: DarwinNotificationDetails(),
       ),
       payload: payloadNotificacionDocumento,
     );
   }
-
-  /// "un endoso", "una póliza"… para que el cuerpo lea natural. Default al label.
-  String _articled(PolicyDocumentKind kind) => switch (kind) {
-        PolicyDocumentKind.poliza => 'una nueva póliza',
-        PolicyDocumentKind.certificado => 'un nuevo certificado de cobertura',
-        PolicyDocumentKind.endoso => 'un nuevo endoso',
-        PolicyDocumentKind.cupon => 'un nuevo cupón de pago',
-        PolicyDocumentKind.circulationCard => 'una nueva cédula de circulación',
-        PolicyDocumentKind.certificadoMercosur => 'un nuevo certificado Mercosur',
-        PolicyDocumentKind.otro => 'un documento nuevo',
-      };
 }

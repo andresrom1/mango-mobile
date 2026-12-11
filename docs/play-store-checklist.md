@@ -13,16 +13,18 @@ Estado de la fase: [`ROADMAP.md`](../ROADMAP.md) → Fase 14.
 | Campo | Valor |
 |---|---|
 | Nombre del paquete | `ar.com.mangobroker.mango_mobile` — **inmutable después del primer release** |
-| Artefacto | `app/build/app/outputs/bundle/release/app-release.aab` |
-| Versión | `versionName 1.0.0` · `versionCode 5` |
+| APK instalable | [mango-mobile-1.0.0-4006.apk](../app/build/entrega-mango-4006/mango-mobile-1.0.0-4006.apk) |
+| AAB para Play | [mango-mobile-1.0.0-4006.aab](../app/build/entrega-mango-4006/mango-mobile-1.0.0-4006.aab) |
+| Versión candidata | `versionName 1.0.0` · `versionCode 4006`, superior a los APK locales `1005`, `2005` y `4005`. App Distribution muestra la lista de versiones vacía y Play Console muestra el alta de desarrollador para la cuenta de Mango. |
 | SDK | `minSdk 24` (Android 7.0) · `targetSdk 36` (Android 16) |
 | Firma de subida | `secrets/mango-release.jks`, alias `mango`, RSA 2048, vence en 2051 |
 | SHA-1 de subida | `DB:B7:2F:6B:2D:6A:33:54:4B:B2:52:43:04:F6:87:F4:79:84:5F:ED` |
 
-Regenerar el AAB (ver la nota de Gradle de la Fase 14 en el ROADMAP):
+Para regenerar ambos artefactos desde `app/` con la configuración de firma del proyecto, ejecutar:
 
 ```bash
-cd app && flutter build appbundle --release
+flutter build apk --release --no-pub
+flutter build appbundle --release --no-pub
 ```
 
 ---
@@ -40,15 +42,16 @@ MANGO — Seguro de auto
 **Descripción breve** (máx. 80)
 
 ```
-Tus pólizas, tu productor y ayuda cuando más la necesitás. Sin chatbots.
+Tus pólizas, alertas del SMN y asistencia para tu seguro de auto.
 ```
 
 **Descripción completa** (máx. 4000) — borrador, ajustalo a gusto:
 
 ```
-MANGO es la app de tu seguro de auto. No es un chatbot ni un centro de ayuda
-automático: del otro lado hay un productor asesor de seguros matriculado, una
-persona real que te conoce y que atiende cuando pasa algo.
+Mango es una aplicación de gestión, prevención y asistencia en materia de
+riesgos asegurados. Consultá tus pólizas de auto, recibí alertas meteorológicas
+del Servicio Meteorológico Nacional para proteger tus bienes y pedí ayuda a tus
+contactos de confianza durante una emergencia.
 
 TUS PÓLIZAS, SIEMPRE A MANO
 Abrís la app y ves lo que tenés asegurado: vehículo, cobertura y suma asegurada.
@@ -64,9 +67,10 @@ le avisa a tu productor con un gesto. Nada de completar un formulario en el peor
 momento del día.
 
 NECESITO AYUDA
-Con un botón avisás a tus contactos de confianza y, si querés, compartís tu
-ubicación en tiempo real con ellos por un enlace que caduca a las 4 horas y que
-podés cortar cuando quieras.
+Podés enviar tu ubicación de ese momento a tus contactos de confianza o iniciar
+un seguimiento SOS. El seguimiento envía posiciones mientras está activo,
+incluso con la pantalla bloqueada. El enlace dura hasta 4 horas y el servidor
+lo puede revocar antes cuando detenés el seguimiento con conexión.
 
 ALERTAS DE TORMENTA
 Un aviso de granizo sirve si llega antes, y las tormentas no esperan a que
@@ -198,8 +202,20 @@ se declaran.
 | **Nombre** | Sí | No | Sí | Funciones de la app · Administración de la cuenta | Perfil de Google/Apple, guardado en `mobile_accounts.name` |
 | **Dirección de correo** | Sí | No | Sí | Funciones de la app · Administración de la cuenta | Es la identidad de la app: con el correo se resuelve el tomador |
 | **Número de teléfono** | Sí | No | No | Funciones de la app | Los **contactos de emergencia** que carga el usuario (`emergency_contacts`) |
-| **Ubicación precisa** | Sí | **Sí** | No | Funciones de la app | Solo "Necesito Ayuda": `POST /emergencia/notificar` y `PATCH …/posicion`. Se comparte con los contactos por un enlace con token |
-| **IDs de dispositivo** | Sí | No | Sí | Funciones de la app | Firebase Cloud Messaging genera un ID de instalación para entregar los push. Nosotros no lo leemos ni lo guardamos, pero lo genera un SDK nuestro: se declara |
+| **ID de usuario** | Sí | Revisar tratamiento por Firebase | Sí | Administración de la cuenta | UID de Firebase Authentication, ID de la cuenta móvil y su asociación con las sesiones de la API. |
+| **Datos de terceros** | Sí | Revisar según destinatario | No | Funciones de la app | Nombres y teléfonos de contactos de emergencia, y nombres y correos de conductores autorizados. Los avisos a contactos se entregan mediante WhatsApp. |
+| **Ubicación precisa** | Sí | Revisar destinatarios y excepciones de Google | No | Funciones de la app | «Estoy bien» y el aviso de 911 con ubicación habilitada envían una posición puntual. SOS envía posiciones mientras dura el seguimiento y comparte un enlace con los contactos. Confirmar el tratamiento por los proveedores. |
+| **IDs de dispositivo** | Sí | Revisar tratamiento por Firebase | Verificar en el candidato | Funciones de la app | Firebase Cloud Messaging entrega los avisos. El servidor registra el token FCM de la instalación autenticada para dirigir los avisos de documentos. |
+
+### Verificación de los SDK
+
+El manifiesto fusionado y las dependencias del candidato incluyen Firebase Authentication,
+Cloud Messaging y Firebase Installations. Al completar el formulario, revisar también el
+FID recolectado por Firebase Installations, la versión de aplicación usada por FCM y la
+IP utilizada por Firebase Authentication para seguridad y prevención de abuso. Aplicar
+las definiciones de Play al uso efectivo, incluidos los proveedores y los envíos de
+ubicación iniciados por el usuario.
+[Divulgación de datos de los SDK de Firebase](https://firebase.google.com/docs/android/play-data-disclosure).
 
 ### Qué NO se declara, y por qué
 
@@ -257,10 +273,12 @@ primeros son el argumento de funcionalidad central y no se tocan.
 
 1. Iniciar sesión.
 2. Ir a la pestaña **Alertas**.
-3. Activar una severidad → se muestra el flujo escalonado de permisos: primero primer plano,
-   después *"Permitir siempre"*.
-4. Cerrar la app y mostrar que el aviso llega igual.
-5. Decir en pantalla o en la descripción que la decisión se toma en el teléfono y el GPS no viaja.
+3. Tocar «Activar alertas», mostrar el aviso de Mango y aceptar. Mostrar el permiso
+   de Android en uso con precisión y la autorización posterior «Permitir todo el tiempo».
+4. Pasar Mango a segundo plano y mostrar un aviso de prueba. Usar los dispositivos de
+   prueba y el mecanismo existente del backend, con un polígono que incluya su ubicación.
+5. Mostrar que el teléfono decide si corresponde presentar el aviso. Preparar un video
+   independiente para la declaración del servicio de primer plano de SOS.
 
 ### Servicio en primer plano de ubicación (`FOREGROUND_SERVICE_LOCATION`)
 
@@ -447,3 +465,64 @@ con el `google-services.json` corregido), completás las notas y enviás a revis
 
 **Antes de apretar enviar**, que estén las tres cosas del Paso 2, 3 y 6: backend desplegado,
 cuenta demo sembrada y SHA-1 de Play en Firebase.
+
+## Verificación del candidato de adecuación
+
+- Instalación limpia y actualización desde `+5`. Verificar ambos consentimientos por separado, rechazo,
+  cierre, ubicación aproximada, permiso en uso, acceso permanente, revocación y reducción de precisión.
+  Probar al menos un aviso SMN dentro del polígono y uno fuera con el mismo flujo de distribución.
+- En SOS, validar la experiencia integrada con cambio de app, falta de conexión, detención local,
+  revocación remota y vencimiento. En Android el seguimiento se inicia con Mango visible y permiso
+  de ubicación precisa en uso.
+- Probar baja de Laravel y de Firebase Authentication, cierre de sesiones en dos dispositivos, limpieza
+  local y ausencia de documentos restaurados mediante copias de Android o transferencia entre teléfonos.
+- Coordinar la migración de avisos privados con backend. Aplicar la migración de instalaciones y activar
+  el emisor nuevo en los workers antes de distribuir el candidato. Las versiones anteriores mantienen
+  acceso a los documentos mediante la consulta de pólizas. Los avisos privados se entregan a las
+  instalaciones registradas por la versión candidata, mediante un push genérico que activa el refresco.
+- Verificar en el entorno de revisión que la cuenta de servicio de Laravel puede verificar el estado de
+  las sesiones y eliminar identidades en Firebase Authentication. La prueba en PostgreSQL usa un doble
+  del SDK. El plazo de purga de posiciones del backend requiere una decisión de retención.
+- `/privacy` y `/baja-cuenta` respondieron HTTP 200 el 7 de diciembre de 2026. Comprobar el contenido
+  publicado tras el despliegue coordinado y validar las filas de Data Safety frente al tráfico y los SDK
+  del release definitivo.
+- Registrar en Play App Signing el certificado de distribución. Incorporar sus SHA-1 y SHA-256 en la
+  aplicación Android de Firebase y verificar Google Sign-In con una instalación desde la pista interna.
+
+### Evidencia local · 7 de diciembre de 2026
+
+| Control | Resultado |
+|---|---|
+| Bases de código | Mango Mobile `daa967f` y workflow-assistant `f5f8171`, con los cambios de adecuación en sus respectivos árboles de trabajo |
+| APK y AAB `1.0.0+4006` | Mismo paquete `ar.com.mangobroker.mango_mobile`, API mínima 24, API objetivo 36, certificado de subida y código Flutter compilado para arm64, arm de 32 bits y x86_64. Flutter 3.41.5 y Dart 3.11.3. |
+| SHA-256 del APK | `b2ba918ad47d4e6ea5d9136e9da69716b3c23b22be411c54a304a04fedec6147` |
+| SHA-256 del AAB | `588716a74a3318bb6613a11c934c953298e6b3b022745419e08d149152cd5da6` |
+| Compatibilidad de empaquetado | Bundletool indica `PAGE_ALIGNMENT_16K` para el AAB. Los segmentos ELF de arm64 y x86_64 tienen alineación mínima de 16 KB. El APK de entrega pasó `zipalign -c -P 16 4`. |
+| Arranque | Un APK de la compilación previa llegó a la pantalla de ingreso en Android 16 con páginas de 4 KB y 16 KB. La imagen oficial de 16 KB se verificó por checksum y `getconf PAGE_SIZE` devolvió `16384`. En ese entorno también se instaló correctamente un APK de prueba derivado del AAB definitivo. |
+| Backup y transferencia | En Android 16 de 16 KB, el transporte habitual respondió `Backup is not allowed`. En el modo de transferencia D2D de Google, los metadatos del sistema se procesaron y el transporte rechazó el paquete Mango. La prueba usó un emulador y no produjo una copia de la app para restaurar. |
+| SOS con ubicación en uso | El servicio de ubicación de Mango se inició con acceso preciso en uso en Android 16. Con la pantalla bloqueada, el receptor HTTP local recibió cinco lotes de cuatro posiciones simuladas y el servicio se detuvo al vencer la sesión. En Android, Emergencias solicita solo ubicación en uso. Las alertas SMN requieren permiso permanente. |
+| Flutter | `flutter analyze --no-pub` limpio y 131 pruebas aprobadas, incluida la exclusión de avisos de sesiones anteriores. |
+| Backend | 102 pruebas Mobile aprobadas con PostgreSQL local y dobles de Firebase. Pendiente verificar Firebase y FCM de extremo a extremo con cuentas ficticias |
+| URLs públicas | Privacidad con las secciones esperadas y baja con el botón «Pedir la baja por correo», servido con la protección de correo del sitio |
+| Historial de distribución | La vista de App Distribution de `ar.com.mangobroker.mango_mobile` muestra «Aún no se han creado versiones». La cuenta de Mango abre «Crear una cuenta de desarrollador» en Play Console, sin historial de publicaciones ni certificado accesible. El código 4006 supera los APK locales conocidos. |
+
+### Contratos que usa Mango Mobile
+
+- La baja en Perfil espera un `204` de `DELETE /api/mobile/v1/auth/account`
+  para terminar la sesión y la limpieza local.
+- La app registra el token FCM y un identificador opaco de sesión en
+  `PUT /api/mobile/v1/auth/notification-installation`. Solo muestra avisos
+  genéricos destinados a la sesión local activa. El contenido se consulta en Inicio.
+- Las alertas SMN siguen usando `acp-ar`. La comparación con el polígono se
+  realiza en el teléfono. SOS usa las rutas actuales de inicio, posiciones y
+  revocación.
+
+### Guiones para los videos de revisión
+
+| Video | Tomas en el candidato con la cuenta demo |
+|---|---|
+| Ubicación en segundo plano · hasta 30 s | Abrir Alertas y tocar «Activar alertas». Mostrar el aviso de Mango, aceptar y mostrar la autorización precisa de Android y el ajuste «Permitir todo el tiempo». Pasar la app a segundo plano y mostrar la notificación de un ACP de prueba que incluya la ubicación del dispositivo. |
+| Servicio de primer plano · SOS | Abrir Emergencias y mostrar su aviso de ubicación. Iniciar SOS de forma voluntaria y mostrar la notificación persistente. Bloquear la pantalla y mostrar en el dispositivo de prueba que el enlace recibe una actualización. Volver a Mango, tocar «Dejar de compartir» y mostrar que el enlace dejó de estar disponible después de la revocación confirmada. |
+
+Usar únicamente cuentas, dispositivos y contactos de prueba. Las grabaciones se
+toman sobre la versión candidata integrada al entorno de revisión.

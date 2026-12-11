@@ -19,6 +19,17 @@ class ActiveTrackingStore {
 
   String get _key => 'emergency.active_tracking::$email';
 
+  String get _consentKey => 'emergency.location_consent::$email';
+
+  Future<bool> hasLocationConsent() async =>
+      (await SharedPreferences.getInstance()).getBool(_consentKey) ?? false;
+
+  Future<bool> acceptLocation() async =>
+      (await SharedPreferences.getInstance()).setBool(_consentKey, true);
+
+  Future<void> clearLocationConsent() async =>
+      (await SharedPreferences.getInstance()).remove(_consentKey);
+
   Future<EmergencyTracking?> read({DateTime? now}) async {
     if (email.isEmpty) return null;
     final prefs = await SharedPreferences.getInstance();

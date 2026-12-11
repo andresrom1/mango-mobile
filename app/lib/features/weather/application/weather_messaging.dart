@@ -8,6 +8,7 @@ import '../data/acp_local_notifier.dart';
 import '../data/device_location.dart';
 import '../data/weather_prefs_store.dart';
 import 'acp_message_processor.dart';
+import 'weather_permission_controller.dart';
 
 /// Topic FCM al que el backend hace fan-out de los avisos del SMN.
 const _topic = 'acp-ar';
@@ -32,17 +33,23 @@ Future<AcpResult?> _handleAcpData(
   // Solo nos interesan los pushes de tipo "acp"; ignoramos cualquier otro.
   if (data['type'] != 'acp') return null;
 
+  final prefs = await WeatherPrefsStore.open();
+  await prefs.reload();
+  if (!prefs.hasLocationConsent) return null;
+
   final notif = notifier ?? await AcpLocalNotifier.create();
   final processor = AcpMessageProcessor(
     dedup: await AcpDedupStore.open(),
-    prefs: await WeatherPrefsStore.open(),
-    getLocation: getDeviceLocation,
+    prefs: prefs,
+    getLocation: () async {
+      final status = await checkWeatherLocation(prefs);
+      return status.isUsable ? getDeviceLocation() : null;
+    },
     showNotification: notif.show,
     history: await AcpHistoryStore.open(),
   );
 
   final result = await processor.process(data);
-  debugPrint('🌦️  ACP procesado: $result (${data['id']})');
 
   // Avisar a la UI (si está viva en este isolate) para refrescar el historial.
   if (result == AcpResult.notified) {

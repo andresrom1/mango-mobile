@@ -11,13 +11,39 @@ import '../../../shared/widgets/text_atoms.dart';
 import '../application/weather_permission_controller.dart';
 import '../application/weather_prefs_controller.dart';
 import '../domain/acp_payload.dart';
+import 'weather_location_disclosure.dart';
 
 /// Configuración de alertas meteo (feature 4.4). Vive en Perfil → Configuración
 /// → Alertas. El usuario elige qué severidades del SMN disparan notificación y
 /// concede el permiso de ubicación (el point-in-polygon corre on-device — el
 /// GPS nunca sale del teléfono). Spec v2 §4.4.
-class AlertasConfigScreen extends ConsumerWidget {
+class AlertasConfigScreen extends ConsumerStatefulWidget {
   const AlertasConfigScreen({super.key});
+
+  @override
+  ConsumerState<AlertasConfigScreen> createState() => _AlertasConfigScreenState();
+}
+
+class _AlertasConfigScreenState extends ConsumerState<AlertasConfigScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(weatherPermissionControllerProvider.notifier).refresh();
+    }
+  }
 
   // Orden descendente de gravedad — lo más serio arriba.
   static const _ordenMostrar = [
@@ -28,7 +54,7 @@ class AlertasConfigScreen extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final c = context.colors;
     final prefs = ref.watch(weatherPrefsControllerProvider);
 
@@ -83,7 +109,7 @@ class AlertasConfigScreen extends ConsumerWidget {
                   _SeverityTile(
                     severity: s,
                     enabled: map[s] ?? false,
-                    onChanged: (v) => _onToggle(ref, s, v),
+                    onChanged: (v) => _onToggle(s, v),
                   ),
               ],
             ),
@@ -108,18 +134,16 @@ class AlertasConfigScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _onToggle(WidgetRef ref, AcpSeverity s, bool enabled) async {
-    await ref
-        .read(weatherPrefsControllerProvider.notifier)
-        .toggle(s, enabled: enabled);
-    // Al prender una severidad, pedir el permiso de ubicación si todavía no
-    // está concedido — sin él, el aviso nunca dispara.
-    if (enabled) {
-      final status = ref.read(weatherPermissionControllerProvider).valueOrNull;
-      if (status == null || !status.isUsable) {
-        await ref.read(weatherPermissionControllerProvider.notifier).request();
-      }
+  Future<void> _onToggle(AcpSeverity s, bool enabled) async {
+    if (enabled &&
+        ref.read(weatherPermissionControllerProvider).valueOrNull?.isUsable != true) {
+      final accepted = await activateWeatherLocation(
+        context,
+        ref.read(weatherPermissionControllerProvider.notifier),
+      );
+      if (!accepted || !mounted) return;
     }
+    await ref.read(weatherPrefsControllerProvider.notifier).toggle(s, enabled: enabled);
   }
 }
 
@@ -143,8 +167,7 @@ class _PermissionSection extends ConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Ubicación habilitada. Vas a recibir avisos aunque la app '
-                  'esté cerrada.',
+                  'Ubicación habilitada para las severidades seleccionadas.',
                   style: TextStyle(
                     fontFamily: MangoFonts.ui,
                     fontSize: 12,
@@ -156,32 +179,33 @@ class _PermissionSection extends ConsumerWidget {
           );
         }
 
-        final (titulo, detalle, botonLabel, accionSettings) = switch (status) {
+        final (titulo, detalle, botonLabel) = switch (status) {
           WeatherLocationStatus.serviceDisabled => (
             'Ubicación del sistema apagada',
             'Prendé el GPS del teléfono para poder recibir avisos.',
             'Abrir ajustes',
-            true,
           ),
           WeatherLocationStatus.permanentlyDenied => (
             'Permiso de ubicación bloqueado',
             'Habilitá la ubicación desde los ajustes de la app para recibir avisos.',
             'Abrir ajustes',
-            true,
           ),
           WeatherLocationStatus.whileInUseOnly => (
             'Permiso parcial',
             'Solo concediste ubicación con la app abierta. Para recibir avisos '
                 'con la app cerrada, permití el acceso "todo el tiempo".',
             'Permitir todo el tiempo',
-            true,
+          ),
+          WeatherLocationStatus.approximate => (
+            'Ubicación aproximada',
+            'Para recibir alertas geolocalizadas, elegí ubicación precisa en Ajustes.',
+            'Abrir ajustes',
           ),
           _ => (
             'Permiso de ubicación requerido',
             'Necesitamos tu ubicación (solo on-device) para avisarte si una '
                 'tormenta entra en tu zona.',
-            'Dar permiso',
-            false,
+            'Activar alertas',
           ),
         };
 
@@ -230,9 +254,7 @@ class _PermissionSection extends ConsumerWidget {
                     final notifier = ref.read(
                       weatherPermissionControllerProvider.notifier,
                     );
-                    accionSettings
-                        ? notifier.openSettings()
-                        : notifier.request();
+                    activateWeatherLocation(context, notifier);
                   },
                   style: TextButton.styleFrom(foregroundColor: c.mango),
                   child: Text(botonLabel),

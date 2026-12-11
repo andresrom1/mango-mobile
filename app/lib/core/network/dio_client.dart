@@ -98,7 +98,10 @@ class AuthInterceptor extends Interceptor {
 
   Future<void> _onAuthFailure() async {
     await _ref.read(secureTokenStoreProvider).clear();
-    await _ref.read(authServiceProvider).signOut();
-    _ref.read(authControllerProvider.notifier).markLoggedOut();
+    try {
+      await _ref.read(authServiceProvider).signOut();
+    } finally {
+      _ref.read(authControllerProvider.notifier).markLoggedOut();
+    }
   }
 }

@@ -3,9 +3,7 @@
 class AuthUser {
   const AuthUser({required this.name, this.id, this.email, this.avatarUrl});
 
-  /// Id del `MobileAccount` en el backend. Lo usa la app para suscribirse a su
-  /// topic FCM `account-{id}` (doc v3 §3). Puede ser null en cache vieja, de
-  /// antes de que `/auth/session` lo expusiera.
+  /// Id de la cuenta móvil en el backend. Puede faltar en cachés viejas.
   final int? id;
   final String name;
   final String? email;

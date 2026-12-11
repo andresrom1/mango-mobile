@@ -6,6 +6,7 @@ import '../../../core/theme/mango_tokens.dart';
 import '../../../shared/widgets/hairline_header.dart';
 import '../application/acp_history_controller.dart';
 import '../application/weather_permission_controller.dart';
+import 'weather_location_disclosure.dart';
 import '../data/acp_history_store.dart';
 import '../domain/acp_payload.dart';
 
@@ -192,8 +193,10 @@ class _PermissionCta extends ConsumerWidget {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
-                    onPressed: () =>
-                        ref.read(weatherPermissionControllerProvider.notifier).request(),
+                    onPressed: () => activateWeatherLocation(
+                      context,
+                      ref.read(weatherPermissionControllerProvider.notifier),
+                    ),
                     style: TextButton.styleFrom(
                       foregroundColor: c.mango,
                       padding: const EdgeInsets.symmetric(vertical: 4),

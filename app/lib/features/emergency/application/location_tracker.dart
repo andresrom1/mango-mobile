@@ -38,7 +38,9 @@ abstract final class LocationTracker {
       ),
       iosNotificationOptions: const IOSNotificationOptions(),
       foregroundTaskOptions: ForegroundTaskOptions(
-        eventAction: ForegroundTaskEventAction.repeat(sampleInterval.inMilliseconds),
+        eventAction: ForegroundTaskEventAction.repeat(
+          sampleInterval.inMilliseconds,
+        ),
         autoRunOnBoot: false,
         allowWakeLock: true,
         allowWifiLock: true,
@@ -52,15 +54,27 @@ abstract final class LocationTracker {
   /// [FlutterForegroundTask.saveData] (el isolate no tiene acceso a Riverpod).
   static Future<bool> start(EmergencyTracking tracking) async {
     await FlutterForegroundTask.saveData(
-        key: TrackerKeys.baseUrl, value: EnvConfig.mobileApiUrl);
+      key: TrackerKeys.baseUrl,
+      value: EnvConfig.mobileApiUrl,
+    );
     await FlutterForegroundTask.saveData(
-        key: TrackerKeys.token, value: tracking.token);
+      key: TrackerKeys.updateSecret,
+      value: tracking.updateSecret,
+    );
     await FlutterForegroundTask.saveData(
-        key: TrackerKeys.updateSecret, value: tracking.updateSecret);
+      key: TrackerKeys.expiresAt,
+      value: tracking.expiresAt.millisecondsSinceEpoch,
+    );
+    if (!await FlutterForegroundTask.saveData(
+      key: TrackerKeys.token,
+      value: tracking.token,
+    )) {
+      return false;
+    }
 
     if (await FlutterForegroundTask.isRunningService) {
-      await FlutterForegroundTask.restartService();
-      return true;
+      final result = await FlutterForegroundTask.restartService();
+      return result is ServiceRequestSuccess;
     }
 
     final result = await FlutterForegroundTask.startService(
@@ -68,7 +82,9 @@ abstract final class LocationTracker {
       serviceTypes: [ForegroundServiceTypes.location],
       notificationTitle: 'MANGO está compartiendo tu ubicación',
       notificationText: 'Tus contactos pueden ver dónde estás.',
-      notificationIcon: const NotificationIcon(metaDataName: _notificationIconMetaData),
+      notificationIcon: const NotificationIcon(
+        metaDataName: _notificationIconMetaData,
+      ),
       callback: startLocationTrackerCallback,
     );
     return result is ServiceRequestSuccess;
@@ -76,12 +92,13 @@ abstract final class LocationTracker {
 
   /// Frena el servicio (Estado 4 o al expirar). Limpia los datos del isolate.
   static Future<void> stop() async {
+    await FlutterForegroundTask.removeData(key: TrackerKeys.token);
     if (await FlutterForegroundTask.isRunningService) {
       await FlutterForegroundTask.stopService();
     }
-    await FlutterForegroundTask.removeData(key: TrackerKeys.token);
     await FlutterForegroundTask.removeData(key: TrackerKeys.updateSecret);
     await FlutterForegroundTask.removeData(key: TrackerKeys.baseUrl);
+    await FlutterForegroundTask.removeData(key: TrackerKeys.expiresAt);
   }
 
   static Future<bool> get isRunning => FlutterForegroundTask.isRunningService;

@@ -12,7 +12,6 @@ plugins {
 }
 
 // Keystore de release: android/key.properties es gitignored.
-// Si no existe (build local sin keystore), se fallback a debug keys.
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
@@ -41,7 +40,7 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
@@ -59,15 +58,21 @@ android {
 
     buildTypes {
         release {
-            // Firma con keystore de release si está configurado (android/key.properties).
-            // Si no existe, fallback a debug keys (para builds locales sin keystore).
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.findByName("release")
         }
     }
+}
+
+val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
+    doLast {
+        check(keystorePropertiesFile.isFile) {
+            "Configurá android/key.properties con la clave de subida para compilar release."
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(verifyReleaseSigning)
 }
 
 flutter {

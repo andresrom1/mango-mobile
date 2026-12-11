@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:geolocator/geolocator.dart'
+    show Geolocator, LocationAccuracy, LocationAccuracyStatus;
 
 import '../../../core/config/env_config.dart';
 import '../../weather/data/device_location.dart';
@@ -12,6 +13,7 @@ abstract final class TrackerKeys {
   static const baseUrl = 'tracker.base_url';
   static const token = 'tracker.token';
   static const updateSecret = 'tracker.update_secret';
+  static const expiresAt = 'tracker.expires_at';
 }
 
 /// Cuántas muestras se acumulan antes de subir un batch.
@@ -39,6 +41,9 @@ class LocationTrackerHandler extends TaskHandler {
   Dio? _dio;
   String? _token;
   String? _updateSecret;
+  int? _expiresAt;
+  bool _stopped = false;
+  final _cancelRequest = CancelToken();
 
   /// Buffer de muestras pendientes de subir: lat/lon + epoch ms del device.
   final List<Map<String, dynamic>> _buffer = [];
@@ -48,18 +53,28 @@ class LocationTrackerHandler extends TaskHandler {
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
-    final baseUrl = await FlutterForegroundTask.getData<String>(key: TrackerKeys.baseUrl);
-    _token = await FlutterForegroundTask.getData<String>(key: TrackerKeys.token);
-    _updateSecret =
-        await FlutterForegroundTask.getData<String>(key: TrackerKeys.updateSecret);
+    final baseUrl = await FlutterForegroundTask.getData<String>(
+      key: TrackerKeys.baseUrl,
+    );
+    _token = await FlutterForegroundTask.getData<String>(
+      key: TrackerKeys.token,
+    );
+    _updateSecret = await FlutterForegroundTask.getData<String>(
+      key: TrackerKeys.updateSecret,
+    );
+    _expiresAt = await FlutterForegroundTask.getData<int>(
+      key: TrackerKeys.expiresAt,
+    );
 
     if (baseUrl != null) {
-      _dio = Dio(BaseOptions(
-        baseUrl: baseUrl,
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 20),
-        headers: {...EnvConfig.defaultHeaders},
-      ));
+      _dio = Dio(
+        BaseOptions(
+          baseUrl: baseUrl,
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 20),
+          headers: {...EnvConfig.defaultHeaders},
+        ),
+      );
     }
 
     // Primer fix apenas arranca y se sube solo (batch de 1) para que el contacto
@@ -75,15 +90,38 @@ class LocationTrackerHandler extends TaskHandler {
 
   @override
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
-    // Nada que limpiar: el isolate muere con el servicio.
+    _stopped = true;
+    _cancelRequest.cancel();
+    _buffer.clear();
+    _dio?.close(force: true);
   }
 
   /// Lee una muestra de GPS, la agrega al buffer y sube si corresponde.
   Future<void> _tick({bool flushNow = false}) async {
-    if (_sampling) return;
+    if (_sampling || _stopped) return;
     _sampling = true;
     try {
-      final loc = await getDeviceLocation();
+      final token = _token;
+      if (token == null ||
+          token !=
+              await FlutterForegroundTask.getData<String>(
+                key: TrackerKeys.token,
+              )) {
+        _stopped = true;
+        _buffer.clear();
+        return;
+      }
+      final expiresAt = _expiresAt;
+      if (_updateSecret == null ||
+          expiresAt == null ||
+          DateTime.now().millisecondsSinceEpoch >= expiresAt ||
+          await Geolocator.getLocationAccuracy() !=
+              LocationAccuracyStatus.precise) {
+        await _endTracking();
+        return;
+      }
+      final loc = await getDeviceLocation(accuracy: LocationAccuracy.high);
+      if (_stopped) return;
       if (loc != null) {
         _buffer.add({
           'lat': loc.lat,
@@ -99,32 +137,48 @@ class LocationTrackerHandler extends TaskHandler {
     }
   }
 
+  Future<void> _endTracking() async {
+    _stopped = true;
+    await FlutterForegroundTask.removeData(key: TrackerKeys.baseUrl);
+    await FlutterForegroundTask.removeData(key: TrackerKeys.token);
+    await FlutterForegroundTask.removeData(key: TrackerKeys.updateSecret);
+    await FlutterForegroundTask.removeData(key: TrackerKeys.expiresAt);
+    await FlutterForegroundTask.stopService();
+  }
+
   /// Sube el buffer acumulado y lo limpia. Si la red falla, conserva el buffer
   /// para reintentar en el próximo tick (no se pierden muestras).
   Future<void> _flush() async {
     final dio = _dio;
     final token = _token;
     final secret = _updateSecret;
-    if (dio == null || token == null || secret == null || _buffer.isEmpty) return;
+    if (dio == null || token == null || secret == null || _buffer.isEmpty) {
+      return;
+    }
+    if (_stopped ||
+        token !=
+            await FlutterForegroundTask.getData<String>(
+              key: TrackerKeys.token,
+            )) {
+      return;
+    }
 
     final batch = List<Map<String, dynamic>>.from(_buffer);
     try {
       await dio.patch<Map<String, dynamic>>(
         '/emergencia/tracking/$token/posicion',
         data: {'update_secret': secret, 'positions': batch},
+        cancelToken: _cancelRequest,
       );
       _buffer.clear();
     } on DioException catch (e) {
       // 410: el tracking ya murió (revocado o venció a las 4hs). Frenamos el
       // servicio: no tiene sentido seguir muestreando.
-      if (e.response?.statusCode == 410) {
-        await FlutterForegroundTask.stopService();
+      if (e.response?.statusCode == 404 || e.response?.statusCode == 410) {
+        await _endTracking();
         return;
       }
-      // 404 / red / 429: conservamos el buffer y reintentamos en el próximo tick.
-      debugPrint('Tracker PATCH falló: ${e.response?.statusCode ?? e.type}');
-    } on Object catch (e) {
-      debugPrint('Tracker PATCH error inesperado: $e');
+      // Error de red / 429: conservar el buffer para el próximo tick.
     }
   }
 }

@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -19,25 +18,12 @@ class AuthApi {
   /// Intercambia el Firebase ID Token por un Sanctum token.
   Future<SessionResult> session(String firebaseToken) async {
     try {
-      debugPrint('[AuthApi] POST /auth/session');
       final res = await _dio.post<Map<String, dynamic>>(
         '/auth/session',
         data: {'firebase_token': firebaseToken},
       );
-      debugPrint('[AuthApi] /auth/session status=${res.statusCode}');
-
-      try {
-        return SessionResult.fromJson(res.data!);
-      } catch (e, st) {
-        debugPrint('[AuthApi] /auth/session parse error: $e');
-        debugPrint('[AuthApi] /auth/session response data was: ${res.data}');
-        debugPrint('$st');
-        rethrow;
-      }
+      return SessionResult.fromJson(res.data!);
     } on DioException catch (e) {
-      debugPrint('[AuthApi] /auth/session DioException type=${e.type}');
-      debugPrint('[AuthApi] /auth/session status=${e.response?.statusCode}');
-      debugPrint('[AuthApi] /auth/session response data=${e.response?.data}');
       throw _mapError(e);
     }
   }
@@ -58,16 +44,24 @@ class AuthApi {
   /// que su cuenta ya no existe.
   Future<void> deleteAccount() async {
     try {
-      debugPrint('[AuthApi] DELETE /auth/account');
-      await _dio.delete<void>('/auth/account');
+      final response = await _dio.delete<void>('/auth/account');
+      if (response.statusCode != 204) {
+        throw const AuthException(AuthErrorKind.unknown);
+      }
     } on DioException catch (e) {
-      // Sin esto, un backend viejo (404 porque la ruta todavía no está
-      // desplegada) se ve igual que un 500: "Algo salió mal" y a adivinar.
-      debugPrint('[AuthApi] /auth/account type=${e.type}');
-      debugPrint('[AuthApi] /auth/account status=${e.response?.statusCode}');
-      debugPrint('[AuthApi] /auth/account data=${e.response?.data}');
       throw _mapError(e);
     }
+  }
+
+  Future<void> registerNotificationInstallation(String audience, String token) async {
+    await _dio.put<void>(
+      '/auth/notification-installation',
+      data: {'audience': audience, 'token': token},
+    );
+  }
+
+  Future<void> unregisterNotificationInstallation(String audience) async {
+    await _dio.delete<void>('/auth/notification-installation/$audience');
   }
 
   AuthException _mapError(DioException e) {

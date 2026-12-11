@@ -1,13 +1,15 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/mango_colors.dart';
 import '../../../core/theme/mango_tokens.dart';
+import '../../../shared/widgets/location_disclosure.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../application/emergency_controller.dart';
 import '../application/emergency_state.dart';
@@ -26,9 +28,6 @@ import '../domain/emergency_tracking.dart';
 ///  - **911** → `tel:911` + (por defecto) aviso a contactos. Siempre visible.
 ///  - **Necesito ayuda** → tracking en tiempo real + WhatsApp a contactos.
 ///  - **Dejar de compartir** → revoca el tracking (solo con tracking activo).
-///
-/// El permiso de ubicación "todo el tiempo" se concede en frío (acá, vía el
-/// aviso de readiness), nunca con un diálogo del sistema en plena crisis.
 class EmergencyScreen extends ConsumerStatefulWidget {
   const EmergencyScreen({super.key});
 
@@ -41,9 +40,9 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
   bool _busy = false;
   String? _busyLabel;
 
-  /// Falta el permiso de ubicación background → el tracking no podría sostenerse.
-  /// Se resuelve en frío, antes de cualquier emergencia.
-  bool _missingPermission = false;
+  bool _readyForTracking = false;
+  bool _readyForContactNotice = false;
+  bool _configuringPermission = false;
 
   @override
   void initState() {
@@ -69,23 +68,67 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
   }
 
   Future<void> _checkPermission() async {
-    final granted = await Permission.locationAlways.isGranted;
-    if (mounted) setState(() => _missingPermission = !granted);
+    final controller = ref.read(emergencyControllerProvider.notifier);
+    final noticeReady = await controller.canUseLocation();
+    final trackingReady =
+        noticeReady && await controller.canUseLocation(tracking: true);
+    if (!mounted) return;
+    setState(() {
+      _readyForContactNotice = noticeReady;
+      _readyForTracking = trackingReady;
+    });
   }
 
-  /// Concede el permiso en frío: pide ubicación → la escala a "todo el tiempo"
-  /// y, si el SO lo manda a Ajustes (Android 11+), lo abre. Nunca corre en crisis.
+  // Preparar permisos y compartir ubicación son acciones separadas.
   Future<void> _activatePermissions() async {
-    if (!await Permission.location.serviceStatus.isEnabled) {
-      _snack('Activá el GPS del teléfono para poder usar Necesito ayuda.');
+    if (_configuringPermission) return;
+    _configuringPermission = true;
+    try {
+      final controller = ref.read(emergencyControllerProvider.notifier);
+      final hasConsent = await controller.hasLocationConsent();
+      if (!mounted) return;
+      if (!hasConsent) {
+        final accepted = await showLocationDisclosure(
+          context,
+          icon: Icons.sos_outlined,
+          title: 'Activar ubicación para emergencias',
+          description: 'Cuando elegís «Estoy bien», MANGO envía tu ubicación '
+              'de ese momento a nuestros servidores para avisarles a tus '
+              'contactos de confianza dónde estás.\n\n'
+              'Cuando iniciás un SOS con seguimiento, MANGO envía tu ubicación '
+              'precisa mientras el seguimiento está activo, incluso con la '
+              'aplicación cerrada o sin uso, con la pantalla bloqueada o '
+              'mientras usás otra app.',
+          detailTitle: 'Vos tenés el control',
+          detail: 'Cualquier persona que tenga el enlace de seguimiento puede '
+              'consultarlo hasta que se revoque o se cumplan cuatro horas '
+              'desde el inicio.\n\n'
+              'Para las alertas del SMN, MANGO usa la ubicación en segundo '
+              'plano para comparar tu posición con la zona del aviso en tu '
+              'teléfono. Las alertas se habilitan por separado.',
+          note: 'Activar el permiso solo prepara esta función. Vos elegís '
+              'cuándo enviar un aviso o iniciar un seguimiento.',
+          acceptLabel: 'Activar',
+        );
+        if (!accepted || !mounted || !await controller.acceptLocation()) return;
+      }
+      await controller.requestLocation();
+      if (mounted) await _checkPermission();
+    } finally {
+      _configuringPermission = false;
+    }
+  }
+
+  Future<void> _startSharing() async {
+    if (_busy) return;
+    final controller = ref.read(emergencyControllerProvider.notifier);
+    final ready = await controller.canUseLocation(tracking: true);
+    if (!mounted) return;
+    if (!ready) {
+      await _activatePermissions();
       return;
     }
-    final fg = await Permission.location.request();
-    if (fg.isGranted) await Permission.locationAlways.request();
-    if (!await Permission.locationAlways.isGranted) {
-      await openAppSettings();
-    }
-    await _checkPermission();
+    await _run(controller.startSharing, busyLabel: 'Avisando a tus contactos…');
   }
 
   void _snack(String message) {
@@ -139,7 +182,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => const _Call911Sheet(),
+      builder: (_) => _Call911Sheet(canNotify: _readyForContactNotice),
     );
   }
 
@@ -160,7 +203,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
         title: Text('¿Dejar de compartir tu ubicación?',
             style: TextStyle(color: c.paper, fontFamily: MangoFonts.ui, fontSize: 18)),
         content: Text(
-          'Tus contactos van a dejar de ver dónde estás. El enlace queda inválido.',
+          'El teléfono dejará de enviar tu ubicación. Con conexión, MANGO revocará el enlace.',
           style: TextStyle(color: c.paperDim, fontFamily: MangoFonts.ui, fontSize: 14),
         ),
         actions: [
@@ -295,7 +338,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
             onConfig: () => context.push('/ayuda/contactos'),
           ),
         ),
-      if (_missingPermission)
+      if (!_readyForTracking)
         Padding(
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 0),
           child: _PermissionWarning(onActivate: _activatePermissions),
@@ -307,10 +350,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 22),
           child: _NeedHelpButton(
-            onTap: () => _run(
-              () => ref.read(emergencyControllerProvider.notifier).startSharing(),
-              busyLabel: 'Avisando a tus contactos…',
-            ),
+            onTap: _startSharing,
           ),
         ),
       ],
@@ -483,8 +523,11 @@ class _PermissionWarning extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Necesitamos ubicación "todo el tiempo" para poder compartir tu '
-            'posición aunque la app esté cerrada. Activalo ahora, con calma.',
+            Platform.isAndroid
+                ? 'Habilitá la ubicación precisa mientras usás Mango para '
+                    'poder iniciar un seguimiento cuando lo necesites.'
+                : 'Habilitá la ubicación precisa todo el tiempo para compartir '
+                    'tu posición mientras dure el seguimiento.',
             style: TextStyle(
               fontFamily: MangoFonts.ui,
               fontSize: 13,
@@ -706,7 +749,9 @@ class _ContactsLoadError extends StatelessWidget {
 
 /// Bottom sheet del 911 con el checkbox de discreción.
 class _Call911Sheet extends StatefulWidget {
-  const _Call911Sheet();
+  const _Call911Sheet({required this.canNotify});
+
+  final bool canNotify;
 
   @override
   State<_Call911Sheet> createState() => _Call911SheetState();
@@ -747,7 +792,7 @@ class _Call911SheetState extends State<_Call911Sheet> {
               ),
             ),
             const SizedBox(height: 16),
-            InkWell(
+            if (widget.canNotify) InkWell(
               onTap: () => setState(() => _dontNotify = !_dontNotify),
               borderRadius: BorderRadius.circular(10),
               child: Padding(
@@ -778,7 +823,7 @@ class _Call911SheetState extends State<_Call911Sheet> {
               label: 'Llamar al 911',
               icon: Icons.call_rounded,
               // Devuelve true si hay que avisar a los contactos.
-              onTap: () => Navigator.of(context).pop(!_dontNotify),
+              onTap: () => Navigator.of(context).pop(widget.canNotify && !_dontNotify),
             ),
           ],
         ),

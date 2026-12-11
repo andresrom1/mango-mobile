@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/storage/secure_token_store.dart';
 import '../../claim/data/claim_lock_store.dart';
 import '../../documents/data/documents_repository.dart';
+import '../../emergency/application/location_tracker.dart';
 import '../../emergency/data/active_tracking_store.dart';
+import '../../emergency/data/emergency_api.dart';
 import '../../home/application/policy_document_messaging.dart';
 import '../../home/data/polizas_repository.dart';
 import '../../weather/data/acp_history_store.dart';
@@ -28,6 +29,9 @@ class AuthController extends _$AuthController {
     return const AuthUnknown();
   }
 
+  final _documentMessaging = PolicyDocumentMessaging();
+  int _sessionGeneration = 0;
+
   AuthService get _service => ref.read(authServiceProvider);
   AuthApi get _api => ref.read(authApiProvider);
   SecureTokenStore get _store => ref.read(secureTokenStoreProvider);
@@ -44,7 +48,7 @@ class AuthController extends _$AuthController {
       if (token != null && snapshot != null) {
         final user = AuthUser.fromJson(snapshot['user'] as Map<String, dynamic>);
         state = AuthAuthenticated(user: user);
-        _subscribeAccountTopic(user);
+        _registerDocumentMessaging();
         unawaited(_refreshInBackground());
         return;
       }
@@ -85,29 +89,23 @@ class AuthController extends _$AuthController {
   }
 
   Future<void> _exchangeSession({String? idToken}) async {
-    try {
-      final String token = idToken ?? await _service.getFreshIdToken();
-      debugPrint('[AuthController] calling /auth/session with token len=${token.length}');
-      final result = await _api.session(token);
-      debugPrint('[AuthController] /auth/session OK, user.id=${result.user.id}');
-      await _persist(result.user, result.sanctumToken);
-      state = AuthAuthenticated(user: result.user);
-      _subscribeAccountTopic(result.user);
-    } catch (e, st) {
-      debugPrint('[AuthController] _exchangeSession failed: $e');
-      debugPrint('$st');
-      rethrow;
-    }
+    final generation = _sessionGeneration;
+    final token = idToken ?? await _service.getFreshIdToken();
+    final result = await _api.session(token);
+    if (generation != _sessionGeneration) return;
+    await _persist(result.user, result.sanctumToken);
+    if (generation != _sessionGeneration) return;
+    state = AuthAuthenticated(user: result.user);
+    _registerDocumentMessaging();
   }
 
   Future<void> logout() async {
     final current = state;
-    if (current is AuthAuthenticated) {
-      _unsubscribeAccountTopic(current.user);
-    }
+    _sessionGeneration++;
+    await _stopTracking(current, revoke: true);
+    await _documentMessaging.clear(unregister: _api.unregisterNotificationInstallation);
     await _api.logout();
-    await _service.signOut();
-    await _store.clear();
+    await _clearCredentials();
     // Limpia el cache offline de la Home — Fase 3.
     try {
       await ref.read(polizasRepositoryProvider).clearCache();
@@ -130,11 +128,10 @@ class AuthController extends _$AuthController {
 
     await _api.deleteAccount();
 
-    if (current is AuthAuthenticated) {
-      _unsubscribeAccountTopic(current.user);
-    }
-    await _service.signOut();
-    await _store.clear();
+    _sessionGeneration++;
+    await _stopTracking(current);
+    await _documentMessaging.clear();
+    await _clearCredentials();
 
     // Best-effort de acá en adelante: la cuenta ya no existe en el backend, así
     // que un tropiezo limpiando no puede dejar al usuario en un estado a medias.
@@ -147,7 +144,7 @@ class AuthController extends _$AuthController {
       () => ref.read(documentsRepositoryProvider).wipeForCurrentAccount(),
       if (email != null) ...[
         () => ClaimLockStore(email: email).clear(),
-        () => ActiveTrackingStore(email: email).clear(),
+        () => ActiveTrackingStore(email: email).clearLocationConsent(),
       ],
       () async => (await AcpHistoryStore.open()).clear(),
     ]) {
@@ -161,24 +158,51 @@ class AuthController extends _$AuthController {
     state = const AuthUnauthenticated();
   }
 
-  /// Suscribe al topic FCM `account-{id}` para recibir el push "documento
-  /// nuevo" (doc v3 §3). Best-effort: sin id (cache vieja) o sin Firebase
-  /// (tests) no hace nada y no rompe el login.
-  void _subscribeAccountTopic(AuthUser user) {
-    final id = user.id;
-    if (id == null) return;
-    unawaited(subscribeToAccountTopic(id).catchError((_) {}));
+  void _registerDocumentMessaging() {
+    try {
+      _documentMessaging.register(_api.registerNotificationInstallation);
+    } on Object {
+      // Firebase puede no estar inicializado en pruebas o builds locales.
+    }
   }
 
-  void _unsubscribeAccountTopic(AuthUser user) {
-    final id = user.id;
-    if (id == null) return;
-    unawaited(unsubscribeFromAccountTopic(id).catchError((_) {}));
+  Future<void> _stopTracking(AuthState current, {bool revoke = false}) async {
+    if (current is! AuthAuthenticated) return;
+    try {
+      await LocationTracker.stop();
+    } on Object {
+      // Los plugins de plataforma pueden no estar disponibles.
+    }
+    final email = current.user.email;
+    if (email == null) return;
+    final store = ActiveTrackingStore(email: email);
+    try {
+      final tracking = revoke ? await store.read() : null;
+      await store.clear();
+      if (tracking != null) {
+        await ref.read(emergencyApiProvider).revokeTracking(tracking.token);
+      }
+    } on Object {
+      // El enlace vence en el servidor aunque este cierre se haga sin red.
+    }
+  }
+
+  Future<void> _clearCredentials() async {
+    try {
+      await _service.signOut();
+    } on Object {
+      // El token del backend ya fue invalidado. Limpiar también el cache local.
+    }
+    await _store.clear();
   }
 
   /// Lo invoca el interceptor cuando la sesión expiró sin posibilidad de refresh.
   void markLoggedOut() {
+    final current = state;
+    _sessionGeneration++;
     state = const AuthUnauthenticated();
+    unawaited(_stopTracking(current));
+    unawaited(_documentMessaging.clear());
     unawaited(_store.clear());
   }
 

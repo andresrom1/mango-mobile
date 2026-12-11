@@ -60,11 +60,10 @@ Future<void> main() async {
     await WeatherMessaging.init();
 
     // Documentación de póliza (doc v3 §3) — foreground listener + notificación
-    // local. La suscripción al topic `account-{id}` la dispara el login.
+    // local. El registro por instalación lo dispara la sesión autenticada.
     await PolicyDocumentMessaging.init();
-  } catch (e) {
-    debugPrint('⚠️  Firebase init falló: $e');
-    debugPrint('    Corré `flutterfire configure` desde app/ para generar firebase_options.dart.');
+  } on Object {
+    debugPrint('Firebase no pudo inicializarse.');
   }
 
   runApp(const ProviderScope(child: MangoApp()));

@@ -1,5 +1,8 @@
+import 'dart:io' show Platform;
+
 import 'package:dio/dio.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:geolocator/geolocator.dart' show Geolocator, LocationAccuracy, LocationAccuracyStatus;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -9,6 +12,7 @@ import '../../weather/data/device_location.dart';
 import '../data/active_tracking_store.dart';
 import '../data/emergency_api.dart';
 import '../domain/emergency_contact.dart';
+import '../domain/emergency_tracking.dart';
 import 'emergency_state.dart';
 import 'location_tracker.dart';
 
@@ -23,10 +27,11 @@ part 'emergency_controller.g.dart';
 class EmergencyController extends _$EmergencyController {
   @override
   Future<EmergencyData> build() async {
-    final api = ref.read(emergencyApiProvider);
-    final contacts = await api.listContacts();
+    final auth = ref.watch(authControllerProvider);
+    if (auth is! AuthAuthenticated) return EmergencyData(contacts: const []);
 
-    final email = _email();
+    final contacts = await ref.read(emergencyApiProvider).listContacts();
+    final email = auth.user.email;
     final active =
         email == null ? null : await ActiveTrackingStore(email: email).read();
 
@@ -84,7 +89,8 @@ class EmergencyController extends _$EmergencyController {
   // ─── Estado 1: estoy bien ────────────────────────────────────────────────
 
   Future<String?> sendImBien() async {
-    final loc = await getDeviceLocation();
+    if (!await canUseLocation()) return _noLocationError;
+    final loc = await getDeviceLocation(accuracy: LocationAccuracy.high);
     if (loc == null) return _noLocationError;
     try {
       await ref.read(emergencyApiProvider).notifyImBien(loc.lat, loc.lon);
@@ -99,26 +105,27 @@ class EmergencyController extends _$EmergencyController {
   // ─── Estado 2: necesito que vengas ───────────────────────────────────────
 
   Future<String?> startSharing() async {
-    // Escala el permiso a "always" (background) — el tracking corre con la app
-    // cerrada. Si no lo concede, no podemos sostener el tracking.
-    if (!await _ensureBackgroundLocation()) {
-      return 'Para compartir tu ubicación en tiempo real necesitamos permiso de '
-          'ubicación "todo el tiempo". Activalo en Ajustes.';
+    if (!await canUseLocation(tracking: true)) {
+      return Platform.isAndroid
+          ? 'Para compartir tu ubicación, habilitá la ubicación precisa mientras usás Mango.'
+          : 'Para compartir tu ubicación, habilitá la ubicación precisa todo el tiempo.';
     }
     await FlutterForegroundTask.requestNotificationPermission();
 
-    final loc = await getDeviceLocation();
+    final loc = await getDeviceLocation(accuracy: LocationAccuracy.high);
     if (loc == null) return _noLocationError;
 
+    final email = _email();
+    if (email == null) return 'Volvé a iniciar sesión para compartir tu ubicación.';
+    final api = ref.read(emergencyApiProvider);
+    final store = ActiveTrackingStore(email: email);
+    EmergencyTracking? tracking;
     try {
-      final tracking =
-          await ref.read(emergencyApiProvider).startTracking(loc.lat, loc.lon);
-
-      final email = _email();
-      if (email != null) {
-        await ActiveTrackingStore(email: email).write(tracking);
+      tracking = await api.startTracking(loc.lat, loc.lon);
+      if (email != _email() || !await LocationTracker.start(tracking)) {
+        throw StateError('No se inició el servicio de ubicación');
       }
-      await LocationTracker.start(tracking);
+      await store.write(tracking);
 
       final current = state.valueOrNull;
       state = AsyncData(
@@ -126,10 +133,19 @@ class EmergencyController extends _$EmergencyController {
             EmergencyData(contacts: const [], activeTracking: tracking),
       );
       return null;
-    } on DioException catch (e) {
-      return _humanError(e);
-    } on Object {
-      return 'No pudimos activar el tracking. Probá de nuevo.';
+    } on Object catch (error) {
+      if (tracking != null && email == _email()) {
+        await LocationTracker.stop();
+        await store.clear();
+        try {
+          await api.revokeTracking(tracking.token);
+        } on DioException {
+          return _revocationPending;
+        }
+      }
+      return error is DioException
+          ? _humanError(error)
+          : 'No pudimos activar el seguimiento. Probá de nuevo.';
     }
   }
 
@@ -153,10 +169,9 @@ class EmergencyController extends _$EmergencyController {
       await ref.read(emergencyApiProvider).revokeTracking(tracking.token);
     } on DioException catch (e) {
       // 404 = ya estaba revocado/vencido: lo damos por bueno.
-      if (e.response?.statusCode != 404) error = _humanError(e);
+      if (e.response?.statusCode != 404) error = _revocationPending;
     } on Object {
-      error = 'Cortamos el envío en tu teléfono, pero no pudimos avisar al '
-          'servidor. El enlace se desactiva solo en unos minutos.';
+      error = _revocationPending;
     }
 
     final current = state.valueOrNull;
@@ -171,12 +186,53 @@ class EmergencyController extends _$EmergencyController {
 
   // ─── Permisos ────────────────────────────────────────────────────────────
 
-  Future<bool> _ensureBackgroundLocation() async {
-    if (!await Permission.location.serviceStatus.isEnabled) return false;
-    final fg = await Permission.location.request();
-    if (!fg.isGranted) return false;
-    final bg = await Permission.locationAlways.request();
-    return bg.isGranted;
+  static const _revocationPending = 'El teléfono dejó de enviar tu ubicación. '
+      'El enlace puede seguir accesible hasta su vencimiento.';
+
+  Future<bool> hasLocationConsent() async {
+    final email = _email();
+    return email != null && await ActiveTrackingStore(email: email).hasLocationConsent();
+  }
+
+  Future<bool> acceptLocation() async {
+    final email = _email();
+    return email != null && await ActiveTrackingStore(email: email).acceptLocation();
+  }
+
+  Future<bool> canUseLocation({bool tracking = false}) async {
+    if (!await hasLocationConsent() || !await Geolocator.isLocationServiceEnabled()) {
+      return false;
+    }
+    if (!await Permission.location.isGranted ||
+        await Geolocator.getLocationAccuracy() != LocationAccuracyStatus.precise) {
+      return false;
+    }
+    // En Android, el servicio de primer plano mantiene el acceso después
+    // de iniciarse con Mango visible y ubicación precisa en uso.
+    return !tracking ||
+        Platform.isAndroid ||
+        await Permission.locationAlways.isGranted;
+  }
+
+  Future<void> requestLocation() async {
+    if (!await hasLocationConsent()) return;
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      await Geolocator.openLocationSettings();
+      return;
+    }
+
+    final foreground = await Permission.location.request();
+    if (foreground.isPermanentlyDenied ||
+        (foreground.isGranted &&
+            await Geolocator.getLocationAccuracy() != LocationAccuracyStatus.precise)) {
+      await openAppSettings();
+      return;
+    }
+    if (!Platform.isAndroid &&
+        foreground.isGranted &&
+        !await Permission.locationAlways.isGranted) {
+      await Permission.locationAlways.request();
+    }
   }
 
   // ─── Helpers ─────────────────────────────────────────────────────────────

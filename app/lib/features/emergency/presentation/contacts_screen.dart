@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/theme/mango_colors.dart';
 import '../../../core/theme/mango_tokens.dart';
@@ -11,10 +10,6 @@ import '../application/emergency_controller.dart';
 import '../domain/emergency_contact.dart';
 
 /// CRUD de contactos de confianza (spec v2 §4.3). Máx 3, validación E.164.
-///
-/// Al abrir, pide el permiso de ubicación "mientras la app está en uso" (el
-/// escalado a "siempre" ocurre recién al activar el Estado 2). Así el feature
-/// queda configurado de a poco, sin pedir el permiso fuerte de entrada.
 class ContactsScreen extends ConsumerStatefulWidget {
   const ContactsScreen({super.key});
 
@@ -23,18 +18,6 @@ class ContactsScreen extends ConsumerStatefulWidget {
 }
 
 class _ContactsScreenState extends ConsumerState<ContactsScreen> {
-  @override
-  void initState() {
-    super.initState();
-    // Permiso foreground al configurar el feature (spec §4.3). No bloqueamos la
-    // UI ni insistimos: el escalado a background es al activar el Estado 2.
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (await Permission.location.isDenied) {
-        await Permission.location.request();
-      }
-    });
-  }
-
   void _snack(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
